@@ -79,8 +79,9 @@ def test_price_yield_round_trip():
 def test_hand_checked_one_period_price():
     # Bond with exactly one coupon left: settle 2026-10-15, matures 2027-01-15 (92 days of 92 in period... )
     # Coupon period Jul 15 -> Jan 15 has 184 days; settle Oct 15 is 92 days in, so w = 92/184 = 0.5.
-    # Dirty = 100.5 / (1 + y/2)^0.5 with coupon 1% -> cash flow 100.5. At y = 2%: 100.5 / 1.01^0.5
-    expected_dirty = 100.5 / 1.01 ** 0.5
+    # Final coupon period: street convention is simple interest,
+    # Dirty = 100.5 / (1 + w * y/2) with coupon 1% -> cash flow 100.5. At y = 2%: 100.5 / (1 + 0.5 * 0.01)
+    expected_dirty = 100.5 / (1 + 0.5 * 0.01)
     assert tm.dirty_from_yield(0.02, "2026-10-15", 0.01, "2027-01-15") == pytest.approx(expected_dirty, abs=1e-10)
 
 

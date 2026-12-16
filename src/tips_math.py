@@ -19,7 +19,7 @@ Conventions implemented here, all of which a desk will check:
    Settlement cash = (real clean price + real accrued) * index ratio per 100 face.
 
 4. Real yield is the usual Treasury street yield on the real cash flows:
-   semiannual compounding, actual/actual day count within the coupon period.
+   semiannual compounding, actual/actual day count within the coupon period; simple interest in the final coupon period (street convention).
 
 5. Coupons are paid on the inflation-adjusted principal with no floor. At
    maturity the principal paid is max(adjusted principal, original par): the
@@ -149,8 +149,11 @@ def _cash_flow_times(settle, maturity):
 def dirty_from_yield(real_yield, settle, coupon, maturity):
     """Real dirty price per 100 par from a real yield (decimal, e.g. 0.018)."""
     w, n = _cash_flow_times(settle, maturity)
-    v = 1 / (1 + real_yield / 2)
     c = 100 * coupon / 2
+    if n == 1:
+        # Final coupon period: the street convention uses simple interest.
+        return (100 + c) / (1 + w * real_yield / 2)
+    v = 1 / (1 + real_yield / 2)
     pv = sum(c * v ** (k + w) for k in range(n))
     pv += 100 * v ** (n - 1 + w)
     return pv
