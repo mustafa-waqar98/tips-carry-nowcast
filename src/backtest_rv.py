@@ -123,3 +123,56 @@ def run(hist, px, universe, cpi, sofr, cost_mult=1.0):
         "first": str(t["entry"].min().date()), "last": str(t["exit"].max().date()),
     }
     return t, summ
+
+
+def load_cached_prices():
+    """Every FedInvest day cached under data/raw/treasury/fedinvest/ (complete days only)."""
+    from src.config import DATA_RAW
+    frames = []
+    for f in sorted((DATA_RAW / "treasury" / "fedinvest").glob("*.csv")):
+        df = pd.read_csv(f, parse_dates=["date", "maturity_date"])
+        if df["end_of_day"].notna().any() and (df["end_of_day"] > 0).any():
+            frames.append(df)
+    px = pd.concat(frames, ignore_index=True)
+    px.loc[px["end_of_day"] <= 0, "end_of_day"] = np.nan
+    return px
+
+
+def run_full():
+    """Build the long daily RV history and run the strategy at 1x and 2x costs."""
+    import json
+    import warnings
+    warnings.filterwarnings("ignore")
+    from src import carry as cr
+    from src import nowcast as nc
+    from src import rv
+    from src.config import DATA_RAW, OUTPUTS
+    from src.data import curves
+
+    u = pd.read_parquet(DATA_RAW / "treasury" / "tips_universe.parquet")
+    px = load_cached_prices()
+    px = px[px["cusip"].isin(u["cusip"])]
+    par = curves.treasury_par_curve()
+    sofr = curves.sofr()["SOFR"].dropna()
+    live = json.loads((OUTPUTS / "nowcast_live.json").read_text())
+    from src.data import fred
+    cpi = tm.fill_missing_cpi_for_tips(fred.get_series("CPIAUCNS"))
+    sa = fred.get_series("CPIAUCSL")
+    pattern = rv.seasonal_pattern((cpi / sa).dropna())
+    vol = rv.inflation_vol(cpi)
+    hist = rv.spot_rv_history(u, px, par, cpi, pattern, vol)
+    hist.to_csv(OUTPUTS / "rv_history_long.csv", index=False)
+    results = {}
+    for mult in (1.0, 2.0):
+        trades, summ = run(hist, px, u, cpi, sofr, cost_mult=mult)
+        trades.to_csv(OUTPUTS / f"rv_backtest_trades_cost{mult:g}x.csv", index=False)
+        results[f"cost_{mult:g}x"] = summ
+    results["days"] = int(hist["date"].nunique())
+    results["first_day"] = str(hist["date"].min().date())
+    results["last_day"] = str(hist["date"].max().date())
+    (OUTPUTS / "rv_backtest_summary.json").write_text(json.dumps(results, indent=2))
+    return results
+
+
+if __name__ == "__main__":
+    print(run_full())

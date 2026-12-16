@@ -18,7 +18,8 @@ warnings.filterwarnings("ignore")
 
 def refresh_market_data(n_days=65):
     """TIPS universe, FedInvest prices, Treasury index ratios, curves, SOFR."""
-    treasury.tips_universe()
+    uni = treasury.tips_universe()
+    uni.to_parquet(DATA_RAW / "treasury" / "tips_universe.parquet", index=False)
     end = treasury.latest_price_date()
     start = end - pd.tseries.offsets.BDay(n_days)
     hist = treasury.fedinvest_history(start, end)
