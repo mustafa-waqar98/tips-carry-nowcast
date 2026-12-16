@@ -33,6 +33,10 @@ BUCKETS = [(2, 7), (7, 12), (12, 30)]
 Z_WINDOW = 40
 ENTRY = 3.0
 HOLD = 10
+# The backtest uses the contiguous daily FedInvest history from this date. The
+# price cache also holds scattered older days (the seasonal strategy's entry
+# days), which must not leak into a daily strategy.
+START = "2025-01-02"
 
 
 def daily_total_return(px, universe, cpi, sofr):
@@ -125,8 +129,8 @@ def run(hist, px, universe, cpi, sofr, cost_mult=1.0):
     return t, summ
 
 
-def load_cached_prices():
-    """Every FedInvest day cached under data/raw/treasury/fedinvest/ (complete days only)."""
+def load_cached_prices(start=START):
+    """Every FedInvest day from `start` cached under data/raw/treasury/fedinvest/ (complete days only)."""
     from src.config import DATA_RAW
     frames = []
     for f in sorted((DATA_RAW / "treasury" / "fedinvest").glob("*.csv")):
@@ -135,7 +139,7 @@ def load_cached_prices():
             frames.append(df)
     px = pd.concat(frames, ignore_index=True)
     px.loc[px["end_of_day"] <= 0, "end_of_day"] = np.nan
-    return px
+    return px[px["date"] >= pd.Timestamp(start)].reset_index(drop=True)
 
 
 def run_full():

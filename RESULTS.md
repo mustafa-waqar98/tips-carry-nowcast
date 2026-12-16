@@ -12,10 +12,10 @@ Everything below is produced by the code in this repo (`python run_all.py`). The
 
 | Series | Model | RMSE (pp) | MAE | Rounded-print hit | Brier | 68% band covers | 90% band covers | DM vs nowcast (p) |
 |---|---|---|---|---|---|---|---|---|
-| Headline | **Nowcast** | **0.141** | 0.098 | **40%** | 0.785 | 77% | 89% | |
-| Headline | Cleveland Fed | 0.157 | 0.108 | 32% | 0.781 | 63% | 86% | −2.02 (0.045) |
+| Headline | Nowcast | 0.141 | 0.098 | 40% | 0.785 | 77% | 89% | |
+| Headline | Cleveland Fed | 0.157 | 0.108 | 32% | 0.781 | 63% | 85% | −2.02 (0.045) |
 | Headline | Random walk | 0.305 | 0.233 | 11% | 0.904 | 63% | 90% | −4.22 (<0.001) |
-| Headline | AR(1) | 0.272 | 0.202 | 19% | 0.886 | 70% | 87% | −4.58 (<0.001) |
+| Headline | AR(1) | 0.272 | 0.202 | 19% | 0.886 | 69% | 87% | −4.58 (<0.001) |
 | Core | Nowcast | 0.149 | 0.104 | 32% | 0.764 | 68% | 88% | |
 | Core | Cleveland Fed | 0.164 | 0.108 | 34% | 0.766 | 62% | 86% | −1.55 (0.12) |
 | Core | Random walk | 0.160 | 0.117 | 34% | 0.803 | 63% | 87% | −1.13 (0.26) |
@@ -77,7 +77,7 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 
 ## 4. Breakevens and rich/cheap (`outputs/rv_table.csv`)
 
-- **Adjustments.** Seasonal, 3-month carry and deflation-floor adjustments move front-end (<2.5y) breakevens by +8 to +57bp. Beyond 2.5 years the adjusted curve is smooth.
+- **Adjustments.** Seasonal, 3-month carry and deflation-floor adjustments move front-end (<2.5y) breakevens by +8 to +56bp. Beyond 2.5 years the adjusted curve is smooth.
 - **Fit.** The fair-value spline (39 off-the-run bonds over 1.5 years) leaves residuals within ±3bp beyond 2.5y; residual std 1.5bp across the fitted bonds.
 - **Deflation floor.** It is worth almost nothing today: at most 0.09bp, for the new 5y (index ratio 1.008). Every outstanding TIPS has accrued positive inflation since issue.
 - **On-the-run issues.** The 30y OTR (Feb-56) is the richest bond on the curve (+3.2bp); the 10y and 5y OTRs sit slightly cheap (−2.5bp, −2.6bp) on FedInvest marks.
@@ -124,7 +124,7 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 
 | Accrual | Hold | Trades | Net hit | Gross | Cost | Net | t |
 |---|---|---|---|---|---|---|---|
-| Nowcast | 1m | 301 | 39% | −4.4 | 15.0 | **−19.4** | −3.6 |
+| Nowcast | 1m | 301 | 39% | −4.4 | 14.9 | **−19.4** | −3.6 |
 | Naive | 1m | 311 | 36% | −6.5 | 14.7 | −21.2 | −4.2 |
 | Perfect foresight | 1m | 286 | 42% | +3.9 | 15.0 | −11.1 | −2.0 |
 | Nowcast | 3m | 338 | 45% | +11.0 | 16.9 | **−5.9** | −0.7 |
@@ -177,7 +177,8 @@ None of the positive cells is significant: the largest monthly HAC t-stat is 1.1
    - Over 2 to 3 months it earns +6 to +8bp gross, and breaks even at 9 to 11bp. So at realistic dealer costs (a few bp) a perfect forecaster would make a small, insignificant profit.
 3. **Carry did not predict P&L.**
    - The correlation between total realised P&L and the carry actually accrued is about zero (−0.11 to +0.03 across the 9 hold × bond cells). Equivalently, mark-to-market P&L (total minus carry) regressed on carry has a slope of about **−1.0** (−0.96 to −1.12). That is the same fact restated, not separate evidence: slope = cov(P&L, carry)/var(carry) − 1.
-   - Two explanations fit. Either the market already prices the known seasonal path into front-end real yields and gives the carry back as the bond rolls, or the test has too little power to see a carry effect: MTM std is 78bp against a carry std of 48bp at 1 month. A direct test of the first would regress raw minus seasonally adjusted front breakevens on the projected seasonal path.
+   - Two explanations were on the table: the market already prices the known seasonal path into front-end real yields, or the test has too little power to see a carry effect. They predict different slopes for total P&L on carry. If the market ignored the seasonal path, P&L would be carry plus unrelated noise and the slope would be 1. The estimated slope is +0.01 at 1 month, with a 95% interval of −0.22 to +0.22 from a bootstrap that resamples whole months (2 months: −0.17 to +0.17; 3 months: −0.20 to +0.13). A slope of 1 is far outside, so noise does not explain the result.
+   - What the data cannot settle is partial pricing (up to about a fifth of the carry could survive) or the mechanism. A direct test of pricing would regress raw minus seasonally adjusted front breakevens on the projected seasonal path.
    - Either way, constant-yield carry is the wrong yardstick here. The right signal is the nowcast vs the market-implied CPI fixing, from fixing swaps or adjacent TIPS. `data/manual/cpi_fixings.csv` is ready for it.
 4. **The nowcast projects accrual much better than the naive rule; it just does not monetise in this trade** (`outputs/seasonal_carry_accuracy.csv`).
    - Carry projection RMSE: 14.2bp vs 36.9bp at 1 month (−62%); 26.7 vs 75.0 at 2 months; 22.7 vs 57.7 at 3 months.

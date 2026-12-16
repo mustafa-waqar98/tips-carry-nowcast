@@ -327,10 +327,30 @@ def carry_accuracy(trades):
             out.append(dict(horizon_m=h, variant=v, carry_rmse_bp=np.sqrt((err ** 2).mean()),
                             sign_agree_with_oracle=(np.sign(th[f"carry_{v}"]) == np.sign(th["carry_oracle"])).mean()))
         mtm = th["pnl"] - th["carry_oracle"]
+        slope, lo, hi = _slope_ci(th)
         out.append(dict(horizon_m=h, variant="realised",
                         corr_pnl_with_oracle_carry=th["pnl"].corr(th["carry_oracle"]),
-                        std_oracle_carry_bp=th["carry_oracle"].std(), std_mtm_bp=mtm.std()))
+                        std_oracle_carry_bp=th["carry_oracle"].std(), std_mtm_bp=mtm.std(),
+                        slope_pnl_on_carry=slope, slope_ci95_lo=lo, slope_ci95_hi=hi))
     return pd.DataFrame(out)
+
+
+def _slope_ci(th, n_boot=2000, seed=0):
+    """Slope of total P&L on realised carry, with a 95% interval from a bootstrap
+    that resamples whole entry months (the three pairs of a month move together).
+
+    If the market ignored the seasonal path, P&L would be carry plus unrelated
+    noise and the slope would be 1. A slope near 0 means carry did not show up
+    in P&L; the interval says how much of it could have.
+    """
+    slope = np.polyfit(th["carry_oracle"], th["pnl"], 1)[0]
+    groups = [g for _, g in th.groupby("target")]
+    rng = np.random.default_rng(seed)
+    boot = []
+    for _ in range(n_boot):
+        d = pd.concat([groups[i] for i in rng.integers(0, len(groups), len(groups))])
+        boot.append(np.polyfit(d["carry_oracle"], d["pnl"], 1)[0])
+    return slope, np.percentile(boot, 2.5), np.percentile(boot, 97.5)
 
 
 def run(rebuild=True):

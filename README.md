@@ -38,7 +38,7 @@ Core only ties AR(1) (p = 0.86). Used cars are the largest single source of core
 
 - **TIPS math is exact.** Our reference CPI and index ratio equal Treasury's published values on **all 9,419 published CUSIP-days** (Feb 2026 to Jan 2027). That includes Treasury's fallback value for the never-published October 2025 CPI (325.604).
 - **Carry.** On today's nowcast, **all 50 TIPS have negative 3-month carry, against positive carry for all 50 on a flat-breakeven assumption.** On the 10-year, seasonality alone is −8bp of the −10bp. (Carry is in bp of real yield: P&L per 100 face ÷ inflation-adjusted DV01, over the horizon, not annualised.)
-- **Relative value.** After seasonal, carry and floor adjustment, the breakeven curve beyond 2.5 years is smooth to within ±3bp. The front end moves by +8 to +57bp: most apparent front-end value is calendar.
+- **Relative value.** After seasonal, carry and floor adjustment, the breakeven curve beyond 2.5 years is smooth to within ±3bp. The front end moves by +8 to +56bp: most apparent front-end value is calendar.
 
 **What did not work, reported in full in RESULTS:**
 - **Rich/cheap RV.** A systematic DV01-neutral version of the adjusted rich/cheap signal loses after costs: 113 trades over 2025–26, +0.35bp gross, −1.19bp net per trade (t = −4.1).
