@@ -22,19 +22,19 @@ Each nowcast is made the day before the CPI release, using only ALFRED vintages 
 
 | | This nowcast | Cleveland Fed | Random walk | AR(1) |
 |---|---|---|---|---|
-| Headline RMSE (pp) | **0.145** | 0.157 | 0.305 | 0.272 |
-| Headline rounded-print hit rate | **38%** | 32% | 11% | 19% |
-| Headline RMSE 2023–2026 | **0.097** | 0.123 | 0.276 | 0.229 |
-| Core RMSE (pp) | 0.150 (tie) | 0.164 | 0.160 | 0.150 |
-| NSA index level RMSE | 0.149% of the index (128 months)* | n/a | | |
+| Headline RMSE (pp) | **0.141** | 0.157 | 0.305 | 0.272 |
+| Headline rounded-print hit rate | **40%** | 32% | 11% | 19% |
+| Headline RMSE 2023–2026 | **0.094** | 0.123 | 0.276 | 0.228 |
+| Core RMSE (pp) | 0.149 (tie) | 0.164 | 0.160 | 0.149 |
+| NSA index level RMSE | 0.147% of the index* | n/a | | |
 
-<sub>*Top-down (SA nowcast × projected seasonal factor). On the same 128 months a bottom-up NSA build scores 0.158%. Four Januaries (2016, 2018, 2025, 2026) have no projected factor and are not scored; that is a known gap.</sub>
+<sub>*Top-down: SA nowcast × projected seasonal factor, 132 months. A bottom-up NSA build scores 0.158%.</sub>
 
 Diebold-Mariano (HLN) on headline:
 - beats the random walk and AR(1) at p < 0.001;
-- vs Cleveland Fed p = 0.14, so better but not statistically significant.
+- vs Cleveland Fed p = 0.045. That is marginal and not robust: dropping the single most favourable month (June 2022) takes it to 0.08. The edge is concentrated in 2023–2026.
 
-Core only ties AR(1) (p = 0.81). Used cars are the largest single source of core error, and they cannot be forecast without the (paid) Manheim index. The probability bands are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands 83%. See [RESULTS.md](RESULTS.md).
+Core only ties AR(1) (p = 0.86). Used cars are the largest single source of core error, and they cannot be forecast without the (paid) Manheim index. The probability bands are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands 85%. See [RESULTS.md](RESULTS.md).
 
 - **TIPS math is exact.** Our reference CPI and index ratio equal Treasury's published values on **all 9,419 published CUSIP-days** (Feb 2026 to Jan 2027). That includes Treasury's fallback value for the never-published October 2025 CPI (325.604).
 - **Carry.** On today's nowcast, **all 50 TIPS have negative 3-month carry, against positive carry for all 50 on a flat-breakeven assumption.** On the 10-year, seasonality alone is −8bp of the −10bp. (Carry is in bp of real yield: P&L per 100 face ÷ inflation-adjusted DV01, over the horizon, not annualised.)
@@ -42,10 +42,10 @@ Core only ties AR(1) (p = 0.81). Used cars are the largest single source of core
 
 **What did not work, reported in full in RESULTS:**
 - **Rich/cheap RV.** A systematic DV01-neutral version of the adjusted rich/cheap signal loses after costs: 113 trades over 2025–26, +0.35bp gross, −1.19bp net per trade (t = −4.1).
-- **Seasonal carry.** Trading front-end seasonal carry does not monetise, 2015–2026, using every TIPS ever issued. The nowcast projects carry 60% more accurately than a naive rule, but realised P&L is uncorrelated with carry. Even perfect CPI foresight breaks even at only 1.75bp of cost on a 1-month hold.
+- **Seasonal carry.** Trading front-end seasonal carry does not monetise, 2015–2026, using every TIPS ever issued. The nowcast projects carry 60% more accurately than a naive rule, but realised P&L is uncorrelated with carry. Even perfect CPI foresight loses money before costs on a 1-month hold (−0.3bp per trade).
 - **Core.** Core ties AR(1); it does not beat it.
 
-Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0%** (33%), core **0.2%** (33%), NSA **334.98**. See [DESK_NOTE.md](DESK_NOTE.md).
+Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0%** (35%), core **0.2%** (33%), NSA **334.99**. See [DESK_NOTE.md](DESK_NOTE.md).
 
 ## Approach
 

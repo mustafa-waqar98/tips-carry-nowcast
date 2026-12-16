@@ -6,7 +6,9 @@ Two kinds of pulls:
                             (date, realtime_start, realtime_end, value)
 
 The all-vintages table is what makes a real-time backtest honest: for any
-as-of date we keep only rows whose realtime_start <= as_of < realtime_end.
+as-of date we keep only rows whose realtime_start <= as_of <= realtime_end.
+ALFRED's realtime_end is inclusive: it is the last day a value was current,
+and the next vintage starts the following day.
 """
 import json
 import time
@@ -131,10 +133,14 @@ def get_release_dates(release_id, include_future=True):
 def as_of(vintages, as_of_date):
     """Collapse an all-vintages table to what was known on as_of_date.
 
-    A value is visible if realtime_start <= as_of_date < realtime_end.
+    A value is visible if realtime_start <= as_of_date <= realtime_end.
+    ALFRED's realtime_end is inclusive (the next vintage starts the day after),
+    so a strict inequality would hide every value on the last day of its
+    vintage. That matters when BLS revises seasonal factors on the January
+    release day: on the eve of release the old SA history would vanish.
     Returns a Series indexed by observation date.
     """
     as_of_date = pd.Timestamp(as_of_date)
-    mask = (vintages["realtime_start"] <= as_of_date) & (vintages["realtime_end"] > as_of_date)
+    mask = (vintages["realtime_start"] <= as_of_date) & (vintages["realtime_end"] >= as_of_date)
     s = vintages.loc[mask].set_index("date")["value"].sort_index()
     return s[~s.index.duplicated(keep="last")]

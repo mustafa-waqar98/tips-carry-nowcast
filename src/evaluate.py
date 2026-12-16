@@ -204,7 +204,7 @@ CORE_SELECT_WINDOW = 36
 def select_core(t):
     """Final core nowcast: real-time choice among bottom-up, AR(1) and their 50/50 mix.
 
-    Bottom-up core alone lost to a 10-year AR(1) out of sample (DM p=0.06),
+    Bottom-up core alone lost to a 10-year AR(1) out of sample (RMSE 0.161 vs 0.149),
     mostly because used-vehicle prices cannot be forecast without the Manheim
     index. Each month this rule picks whichever of the three had the lowest
     RMSE over the previous 36 months (24 minimum, bottom-up before that).

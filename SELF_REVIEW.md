@@ -19,8 +19,8 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 
 ## The nowcast
 
-- **"Your headline edge over Cleveland is not significant."** True (p=0.14). The full-sample edge is mostly 2023–2026 (0.097 vs 0.123). I would not claim to beat Cleveland, only that it is at least as good, with better rounded-print accuracy (38% vs 32%).
-- **"Core is just an AR(1)."** Largely true: the real-time rule picks AR(1) in 74 of 132 months. Bottom-up core lost to AR(1). The honest fix would be used-car data (Manheim, J.D. Power), which is not free.
+- **"Your headline edge over Cleveland is not significant."** Marginal. The full-sample DM p-value is 0.045, but dropping the single most favourable month (June 2022) takes it to 0.08. The edge is mostly 2023–2026 (0.094 vs 0.123). I would not claim to beat Cleveland, only that it is at least as good, with better rounded-print accuracy (40% vs 32%).
+- **"Core is just an AR(1)."** Largely true: the real-time rule picks AR(1) in 67 of 131 months and the AR(1)/bottom-up mix in 63. Bottom-up core lost to AR(1). The honest fix would be used-car data (Manheim, J.D. Power), which is not free.
 - **"Look-ahead?"** Tested three ways:
   1. A perturbation test multiplies every datum published after each nowcast date by 10, and the nowcast does not change. A positive control confirms the test can detect a change.
   2. Model selection and error bands are checked to use only earlier months.
@@ -29,7 +29,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
   Residual risks:
   - Zillow and EIA data have no vintages (Zillow used only at 6+ month lags).
   - The weight-estimation window and the robust error scale were chosen after looking at results (disclosed in DECISIONS.md).
-- **"Weights?"** Recovered from index arithmetic because bls.gov blocks scripts. **Now checked** against the BLS December 2025 table (RESULTS section 6): mean absolute error 0.34pp, with misses in new vehicles (+1.1pp), medical services (−0.5) and airfares (−0.3) where FRED lacks sibling indices. The effect on headline is negligible.
+- **"Weights?"** Recovered from index arithmetic because bls.gov blocks scripts. **Now checked** against the BLS December 2025 table (RESULTS section 7): mean absolute error 0.34pp, with misses in new vehicles (+1.1pp), medical services (−0.5) and airfares (−0.3) where FRED lacks sibling indices. The effect on headline is negligible.
 - **"Release timing?"** Each nowcast is as of the day *before* release. Indicators dated that day (e.g. a Monday EIA print) are assumed known by the close; EIA publishes Monday afternoon, so that is fine.
 
 ## Carry

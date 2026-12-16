@@ -352,14 +352,6 @@ def run(rebuild=True):
     return summ, diff, acc
 
 
-if __name__ == "__main__":
-    pd.set_option("display.width", 200)
-    s, d, a = run()
-    print(s.round(2).to_string())
-    print(d.round(3).to_string())
-    print(a.round(3).to_string())
-
-
 # ---------------------------------------------------------------------------
 # Cost grid: a fixed all-in round-trip cost per trade, in bp of breakeven
 # ---------------------------------------------------------------------------
@@ -418,3 +410,15 @@ def cost_grid(trades):
     be.to_csv(OUTPUTS / "seasonal_carry_breakeven_cost.csv", index=False)
     edge.to_csv(OUTPUTS / "seasonal_carry_gross_edge.csv", index=False)
     return grid, be, edge
+
+
+if __name__ == "__main__":
+    pd.set_option("display.width", 200)
+    s, d, a = run()
+    print(s.round(2).to_string())
+    print(d.round(3).to_string())
+    print(a.round(3).to_string())
+    trades = pd.read_csv(OUTPUTS / "seasonal_carry_pairs.csv", parse_dates=["target", "entry", "exit"])
+    grid, be, edge = cost_grid(trades)
+    print(be.to_string())
+    print(edge.round(2).to_string())

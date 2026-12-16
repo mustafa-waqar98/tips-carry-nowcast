@@ -279,7 +279,7 @@ Q3. A complex model is used for a component only when:
 **Probabilities.** Normal, centred on the nowcast; scale = 1.4826 × median absolute past error (robust).
 **Pitfall.** Choosing anything (models, scales) by looking at the whole sample is in-sample cheating. Selection here is rolling; the one full-sample choice (robust scale) is disclosed in DECISIONS.md.
 
-**Summary:** headline beats Cleveland (0.145 vs 0.157pp RMSE, not significant), core ties AR(1).
+**Summary:** headline beats Cleveland (0.141 vs 0.157pp RMSE, marginally significant and not robust to dropping one month), core ties AR(1).
 
 Q1. A Diebold-Mariano test compares:
  a) two forecasts' errors  b) two datasets  c) SA and NSA  d) weights

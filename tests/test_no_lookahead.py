@@ -51,6 +51,32 @@ def test_sa_known_values_are_the_vintage_live_on_as_of(setup):
     assert known[("all", "sa")][m] != latest[m]
 
 
+def test_vintage_end_date_is_inclusive():
+    from src.data import fred
+    v = pd.DataFrame({"date": pd.to_datetime(["2015-01-01", "2015-01-01"]),
+                      "realtime_start": pd.to_datetime(["2015-02-26", "2016-02-19"]),
+                      "realtime_end": pd.to_datetime(["2016-02-18", "2262-01-01"]),
+                      "value": [1.0, 2.0]})
+    assert fred.as_of(v, "2016-02-18").iloc[0] == 1.0   # last day of the old vintage
+    assert fred.as_of(v, "2016-02-19").iloc[0] == 2.0   # first day of the new one
+    assert fred.as_of(v, "2015-02-25").empty
+
+
+@pytest.mark.parametrize("year", [2016, 2017, 2018, 2025, 2026])
+def test_january_targets_have_full_sa_history(setup, year):
+    """In 2016, 2018, 2025 and 2026 BLS revised seasonal factors on the January
+    release day itself. The SA history known the day before must still be
+    complete, and must be the pre-revision vintage."""
+    vt, vint, cal = setup
+    from src import seasonals
+    T = pd.Timestamp(f"{year}-01-01")
+    known, _ = vt.realtime_panel(vint, cal[T], cal)
+    sa = known[("all", "sa")][T - pd.DateOffset(months=60):].drop(pd.Timestamp("2025-10-01"), errors="ignore")
+    assert sa.notna().all()  # October 2025 was never published
+    sf = seasonals.factors(known[("all", "nsa")], known[("all", "sa")])
+    assert np.isfinite(seasonals.project_factor(sf, T, "drift"))
+
+
 def _corrupt_vintages(v, as_of):
     v = v.copy()
     late = v["realtime_start"] > as_of

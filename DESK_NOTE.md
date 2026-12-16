@@ -6,11 +6,11 @@
 
 | December CPI | Nowcast | Most likely print | Distribution of the rounded print | Cleveland Fed |
 |---|---|---|---|---|
-| Headline SA m/m | **+0.00%** | **0.0 (33%)** | −0.2: 8% · −0.1: 23% · 0.0: 33% · 0.1: 24% · 0.2: 9% | +0.05% |
+| Headline SA m/m | **+0.00%** | **0.0 (35%)** | −0.2: 7% · −0.1: 23% · 0.0: 35% · 0.1: 25% · 0.2: 8% | +0.05% |
 | Core SA m/m | **+0.24%** | **0.2 (33%)** | 0.1: 17% · 0.2: 33% · 0.3: 30% · 0.4: 13% | +0.24% |
-| NSA index (TIPS) | **334.98** (−0.32% m/m) | 90% range 334.40–335.56* | Nov: 336.040 | n/a |
+| NSA index (TIPS) | **334.99** (−0.31% m/m) | 90% range 334.43–335.54* | Nov: 336.040 | n/a |
 
-<sub>*Bands are normal with a robust real-time scale. Historically they are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands only 83%. Read the 90% range as roughly an 83% range.</sub>
+<sub>*Bands are normal with a robust real-time scale. Historically they are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands only 85%. Read the 90% range as roughly an 85% range.</sub>
 
 - **Gasoline −23bp of headline.** EIA retail regular averaged $3.82 in November and $3.41 so far in December (rest of month held at the last print). That is −11% month on month, and the EIA-to-CPI gasoline regression has R² = 0.99. Shelter adds +9bp, food +4bp.
 - **Core** is a real-time mix of the bottom-up build (+0.22) and an AR(1) (+0.25). Over 2015–2026 our core only *ties* AR(1); see the track record below.
@@ -44,8 +44,8 @@
 5. **Net CPI exposure.** The pair is net short $7.7mm of index-linked value, so a +0.1% NSA surprise costs about $8k. If you want only the pure RV, hedge with a December or January CPI fixing swap.
 
 <sub>Track record, Oct 2015–Nov 2026, real time (ALFRED vintages, nowcast made the day before release):
-- **Headline RMSE 0.145pp** vs Cleveland Fed 0.157pp (DM p=0.14); since 2023, 0.097pp vs 0.123pp.
-- **Rounded-print hit rate** 38% vs 32%.
-- **Core RMSE 0.150pp**, tying AR(1) at 0.150pp and ahead of Cleveland Fed at 0.164pp (not significant).
+- **Headline RMSE 0.141pp** vs Cleveland Fed 0.157pp (DM p=0.045, marginal: 0.08 without the single best month); since 2023, 0.094pp vs 0.123pp.
+- **Rounded-print hit rate** 40% vs 32%.
+- **Core RMSE 0.149pp**, tying AR(1) at 0.149pp and ahead of Cleveland Fed at 0.164pp (not significant).
 
 Full method, data and caveats are in README and RESULTS.</sub>
