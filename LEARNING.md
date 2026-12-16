@@ -1,6 +1,6 @@
 # LEARNING: how this project works, in plain English
 
-Each section has: what it is, why it matters, the formula written out plainly, the pitfalls, a one-line summary, and three multiple-choice questions. Answers are at the bottom.
+Each section has: what it is, why it matters, the formula written out plainly, the pitfalls, a one-line summary, and three multiple-choice questions. Answers are at the bottom. Part 3 explains the seasonal carry strategy without code and ends with ten interview questions.
 
 ---
 
@@ -402,9 +402,146 @@ Q2. What does update_daily.py NOT rerun?
 Q3. Why compute chart titles from data?
  a) speed  b) so the words cannot contradict the numbers  c) plotly requires it  d) colour
 
+## Part 3: The seasonal carry strategy, in plain English
+
+This part explains one experiment in the project (`src/seasonal_strategy.py`, RESULTS section 6) without any code. It is written to be copied out by hand: short sections, formulas written out in words, and a one-line summary after each section.
+
+### 3.1 The trade
+
+**What.** Buy a TIPS that matures in under a year and sell a nominal Treasury note that matures at about the same time. The amounts are set so that a 1bp move in yields makes or loses the same amount on each side. This is called being "long the breakeven".
+
+**Why anyone would do it.** Over the next one to three months, the TIPS earns whatever CPI does over the months its reference CPI covers. The nominal note earns nothing from CPI. So the pair makes money if CPI accrues faster than the market's breakeven inflation rate, and loses if it accrues slower.
+
+**Why the front end.** Near maturity, a TIPS has very little duration left, so a small difference in accrual is a large number in basis points of yield. That is where the seasonal pattern in CPI looks biggest.
+
+**Summary:** the trade is a bet that CPI over the next few months beats the breakeven priced into short TIPS.
+
+### 3.2 Constant-yield carry
+
+**What it is.** Carry is what you earn by holding a position if nothing moves. "Constant-yield" means you assume the real yield of the TIPS and the yield of the nominal note are the same on the exit day as on the entry day.
+
+**The formula, in words.**
+
+    carry (in money) = CPI accrual on the TIPS principal
+                       + coupon income on both legs
+                       - cost of financing both legs at the overnight rate
+    carry (in bp)    = carry in money / DV01 of the TIPS leg
+
+For the breakeven pair the coupon and financing pieces mostly cancel, so roughly:
+
+    carry in bp  ≈  (CPI accrual over the hold - breakeven rate x length of hold) / duration
+
+**A worked example.** A TIPS with 6 months left (duration about 0.5). Over the next 3 months its reference CPI covers December and January, which together fall about 0.5% on a non-seasonally adjusted basis. The breakeven is 2% a year, so over 3 months it "expects" 0.5%. The difference is -0.5% - 0.5% = -1.0%. Divide by the duration of 0.5 and you get -2.0%, or **-200bp** of carry. A 1% accrual shortfall on a short bond becomes a very large yield number.
+
+**Why it was the wrong yardstick.** The constant-yield assumption says the market will not have priced the seasonal path. But the path is not a secret. The CPI prints that set the next few months of accrual are mostly published, and the seasonal pattern repeats every year. Anyone pricing a 6-month TIPS knows December and January accrual will be weak. If the price already reflects that, then as the bond rolls through those months its yield moves and hands the carry back. Constant-yield carry then measures something that was in the price all along.
+
+**Summary:** constant-yield carry assumes yields stand still, which is the wrong assumption when everyone can see the seasonal path coming.
+
+### 3.3 "Carry does not predict P&L"
+
+**The test.** For every month from October 2015 to November 2026, take the front three TIPS, each paired with a nominal note (393 pairs at the 1-month hold). For each pair, compute two numbers after the fact:
+
+    C = the carry that actually accrued, using the real CPI prints (constant-yield carry with perfect foresight)
+    P = the P&L the pair actually made at market prices
+
+If carry drove P&L, pairs with high C should have high P.
+
+**What we found.** The correlation between P and C is about zero: between -0.11 and +0.03 across the 9 combinations of holding period (1, 2, 3 months) and bond (1st, 2nd, 3rd shortest). Correlation runs from -1 to +1; 0 means knowing C tells you nothing about P.
+
+**Why the slope of -1 is the same fact.** RESULTS also reports that "mark-to-market P&L regressed on carry has a slope of -1". Mark-to-market here means the P&L that is not carry:
+
+    M = P - C
+
+The slope of a regression of M on C is
+
+    slope = covariance(M, C) / variance(C)
+
+Replace M with P - C:
+
+    covariance(P - C, C) = covariance(P, C) - variance(C)
+
+so
+
+    slope = covariance(P, C) / variance(C) - 1
+
+If P and C are uncorrelated, covariance(P, C) is zero and the slope is exactly -1. Nothing new has been learned: "slope of M on C is -1" and "P is uncorrelated with C" are one statement written two ways. Presenting them as two pieces of evidence would double count.
+
+**Summary:** carry that actually accrued had no relationship with the P&L the trade made, and the slope of -1 is just that statement rearranged.
+
+### 3.4 Two explanations, and the evidence that separates them
+
+**Explanation A: the market prices the seasonal path.** Short TIPS yields already embed the known accrual. When accrual is going to be weak, the TIPS is priced cheap enough that holding it through the weak months still earns a normal return. The carry is real but is paid for in the price.
+
+**Explanation B: the test has low power.** The carry is not priced, but P&L is so noisy that the test cannot see it.
+
+**What each predicts.** Regress P (total P&L) on C (accrued carry):
+
+    under A: P does not depend on C, so the slope is about 0
+    under B: P = C + unrelated noise, so the slope is about 1
+
+Noise widens the uncertainty around the slope but does not move its centre. So the question is whether the estimate is far enough from 1.
+
+**What the data say.** At the 1-month hold the slope is +0.01, and a 95% confidence interval that resamples whole months (because the three pairs in a month move together) runs from -0.22 to +0.22. The 2- and 3-month holds give similar answers (RESULTS section 6, `outputs/seasonal_carry_accuracy.csv`). A slope of 1 is far outside every interval. So the data reject B in its plain form: if the market ignored the seasonal path, we would have seen it.
+
+**What is still open.** The interval cannot rule out partial pricing, where up to about a fifth of the carry survives. And the test shows what the market did not leave on the table, not how it priced the path. A direct test of A would look at prices rather than P&L:
+
+    regress (raw breakeven - seasonally adjusted breakeven) on the projected seasonal carry
+
+If A is right, raw front-end breakevens should sit below their seasonally adjusted level by about the amount of the known seasonal drag, with a slope near 1.
+
+**Summary:** the noise argument does not survive, because an unpriced market would have produced a slope near 1 and the interval excludes it; the open questions are partial pricing and the mechanism.
+
+### 3.5 Why CPI fixing swaps are the right comparison
+
+**What they are.** A CPI fixing swap pays the difference between an agreed number and the actual NSA CPI index for one specific month. The agreed number is the market's price for that month's CPI print.
+
+**Why they fix the problem.** The nowcast's job is to forecast next month's NSA CPI better than the market. The seasonal carry trade tested that only indirectly. It compared the nowcast with a constant-yield yardstick the market had already priced, and through bonds whose prices also move with real rates, liquidity and repo. A fixing swap isolates exactly the thing the nowcast forecasts:
+
+    edge = nowcast of NSA CPI for month T - fixing swap price for month T
+
+If the nowcast is right more often than the fixing when this edge is large, that is real, tradable skill. There is no duration, no financing and no seasonal pattern to strip out, because the fixing already prices the seasonal pattern in the same units the nowcast uses.
+
+**What it needs.** Fixing quotes come from Bloomberg or dealer runs, not from free data. `data/manual/cpi_fixings.csv` is a ready template; nothing in it is filled in.
+
+**Summary:** the honest test of a CPI nowcast is against the market's price for the same CPI print, which is what a fixing swap is.
+
 ---
 
-## Answers
+## Interview questions an inflation trader might ask about this project
+
+**1. Why does the NSA index matter more than the SA print for a TIPS desk?**
+TIPS principal accrues on non-seasonally adjusted CPI-U, with a 3-month lag and daily interpolation. The headline SA m/m print moves the market on the day, but the money in the bond is the NSA index level. That is why the nowcast produces an NSA index level and a distribution around it, not just the SA number.
+
+**2. Your 1-month carry is "locked". What does that mean, and when does it stop being true?**
+The reference CPI for any date depends on the CPI from three and two months earlier. From mid-December to mid-January, the reference CPI only uses September, October and November CPI, which are all published. So the 1-month carry is known except for real yield and financing moves. It stops being locked once the horizon needs a CPI print that is not out yet. The 3-month carry to mid-March depends on December and January, so it is a forecast.
+
+**3. How do you handle the October 2025 CPI that was never published?**
+Treasury's fallback rule fills a missing CPI using the previous month and the 12-month change: CPI(Oct) = CPI(Sep) × (CPI(Sep) / CPI(Sep a year earlier))^(1/12), which gives 325.604. The code applies the same rule and reproduces every published reference CPI and index ratio, including those that depend on the missing month: 9,419 of 9,419 CUSIP-days from February 2026 to January 2027.
+
+**4. You beat the Cleveland Fed. By how much, and should I believe it?**
+Headline RMSE 0.141pp vs 0.157pp over 131 months, and the rounded print is right 40% of the time vs 32%. The Diebold-Mariano p-value is 0.045, but it is fragile: drop the single best month (June 2022) and it becomes 0.08. The edge is concentrated in 2023 to 2026. I would say "at least as good, with better rounded-print accuracy", not "better".
+
+**5. Your headline numbers changed during the project. Why?**
+A bug in how ALFRED vintages were read. ALFRED's vintage end date is inclusive and the code treated it as exclusive. In the four years when BLS revised seasonal factors on the January release day itself, the SA history known on the eve of release came back empty, and the January nowcasts ran on broken inputs. Fixing it moved headline RMSE from 0.145 to 0.141. It is now covered by a regression test.
+
+**6. Core only ties an AR(1). Why not drop the bottom-up core model?**
+Because the real-time rule effectively has. Each month it picks bottom-up, AR(1) or a 50/50 mix by trailing 36-month error, and it picked AR(1) or the mix in all but one month. The main missing input is used-car prices (Manheim), the largest single source of core error, and that data is not free.
+
+**7. Your desk note has a TIPS pair that is "real-DV01 neutral" but still has CPI exposure. Explain.**
+Matching DV01 makes the pair flat to a parallel move in real yields. It does not match the inflation-linked market value of the two legs, because they have different index ratios and prices. The pair is net short $7.6mm of index-linked value, so a +0.1% surprise in the NSA index costs about $8k. If you only want the relative value, hedge that with a CPI fixing swap for the relevant months.
+
+**8. Why did the seasonal carry strategy lose money even with perfect foresight?**
+Because carry did not predict P&L. With perfect knowledge of the next CPI print, the 1-month trade earned -0.3bp per pair before costs. The market already prices the known seasonal path into short TIPS yields, so the constant-yield carry gets handed back as the bond rolls. The 95% interval on the slope of P&L on carry excludes 1, so this is not just noise.
+
+**9. How do you know the backtest has no look-ahead?**
+Three ways. A perturbation test multiplies every number published after the nowcast date by 10 and checks the nowcast does not move, with a positive control showing it does move when known data change. Model selection and error bands are tested to use only earlier months. And a deliberate look-ahead experiment, feeding today's revised data, made the score worse against first prints, which is what you expect because first prints use the seasonal factors that were live at the time. CI runs the perturbation test on every push.
+
+**10. What would you build next if you joined the desk?**
+Compare the NSA nowcast with CPI fixing swaps, since that is the clean test of whether the forecast has tradable value. Then replace FedInvest end-of-day marks with dealer or BVAL prices and rerun the rich/cheap backtest, because the current residuals are the same size as the mark noise. Finally, add used-car auction data, which is the main gap in core.
+
+---
+
+## Answers (Parts 1 and 2)
 
 - 1.1: b, b, c
 - 1.2: c, b, b
