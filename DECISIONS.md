@@ -20,3 +20,13 @@ Ambiguities resolved without asking, with the reason for each choice.
 11. **Third-party data in the repo.** Raw downloads (FRED, Treasury, Zillow, Apartment List, Cleveland Fed) are git-ignored and rebuilt by the code. Committed outputs contain only my own results and summary statistics. The per-month backtest CSV leaves out the Cleveland Fed nowcast values. The dashboard plots them with attribution as a comparison.
 12. **Weight estimation window = 48 months.** A 13-month window reproduced published aggregates slightly better (NSA headline aggregation error 0.007pp vs 0.014pp RMSE), but its weights jumped around implausibly (e.g. food 11.7% in Dec 2023). Backtest headline RMSE was 0.144 vs 0.145, i.e. the same, so I kept the more stable 48-month weights.
 13. **Partial-month indicators.** When a month is not over (live nowcast), the missing weekly gasoline readings and daily spot prices are filled with the last observed price. In the backtest the month is always complete by the nowcast date, so this rule never kicks in there.
+14. **Next CPI release date.** bls.gov blocks scripts and FRED has no 2027 release dates yet, so the date of the December 2026 CPI (Wed 13 Jan 2027, 8:30 ET) was taken from a web search of the BLS release schedule page.
+15. **Market rents and PPI kept as candidates but rarely chosen.** Zillow and Apartment List models (6/9/12-month lags) and prior-month PPI models are in the candidate set; the real-time selection rule rarely picks them because they did not beat trailing means out of sample. Kept so the record of that test is reproducible.
+16. **RV backtest design.** The rules were fixed before running and not tuned afterwards:
+    - buckets 2–7y, 7–12y and 12–30y;
+    - 40-day z-score, entry at |z| > 3, 10-day hold;
+    - DV01-neutral, financed at SOFR;
+    - cost = half the FedInvest buy/sell spread per leg per side, with a 2x stress.
+
+    The universe is bonds outstanding today (a survivorship bias, documented). The strategy lost after costs, and that result is reported as is.
+17. **Look-ahead experiment.** Deliberately fed revised SA history and scored against the same first prints; it did worse (0.153 vs 0.145). Reported in RESULTS section 2 and `outputs/lookahead_experiment.csv`.

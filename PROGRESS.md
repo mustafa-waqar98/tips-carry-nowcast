@@ -10,9 +10,13 @@
 - M5: DESK_NOTE, README, LEARNING, LICENSE, Substack draft (substack/, not committed), data/manual templates.
 - Tests: 37 passing (TIPS math, Treasury index ratios, look-ahead perturbation + positive control, carry/RV).
 
-## Next
-- RV strategy backtest on ~2 years of FedInvest prices (download running), then RESULTS.md and RESUME.md.
-- Clean-clone rerun, deliberate look-ahead check, SELF_REVIEW.md.
+- M6: RV backtest on 487 FedInvest days (loses after costs, reported), RESULTS, RESUME, look-ahead experiment, SELF_REVIEW.
+- Clean-clone rerun: fresh `git clone` + `python run_all.py` found one bug (TIPS universe not saved by the pipeline), fixed, rerun exits 0 and reproduces the eval metrics to 4 decimals.
+
+## Next (ideas, not started)
+- Check estimated weights against the BLS relative importance table (manual download).
+- Used-car leading data; dealer prices for RV; CPI fixing swaps in data/manual/.
+- RV backtest: `python -m src.backtest_rv` (about 15 minutes; needs the long FedInvest cache).
 
 ## Commands to resume
     cd tips-carry-nowcast

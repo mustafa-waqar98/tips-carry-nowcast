@@ -82,7 +82,26 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 
 ## 5. Relative-value backtest (stretch)
 
-See section 5 of RESULTS below the line (filled in by the backtest run).
+**Setup** (`src/backtest_rv.py`; outputs `outputs/rv_backtest_summary.json` and `rv_backtest_trades_cost*.csv`)
+- Data: 487 FedInvest days, 2 Jan 2025 to 14 Dec 2026.
+- Each day the same adjusted rich/cheap residuals are recomputed from that day's prices and curve.
+- Within each maturity bucket (2–7y, 7–12y, 12–30y), the trade buys the cheapest bond and sells the richest, real-DV01 neutral, when the residual spread's 40-day z-score exceeds 3. It holds 10 days.
+- P&L is total return, including index-ratio accrual and SOFR financing.
+- Cost: half the FedInvest buy/sell spread on each leg at entry and at exit (1x), and double that (2x).
+
+| | Trades | Mean gross (bp) | Mean net (bp) | Net hit rate | Net t-stat | Total net (bp) |
+|---|---|---|---|---|---|---|
+| 1x costs | 113 | +0.35 | **−1.19** | 34% | −4.1 | −134 |
+| 2x costs | 113 | +0.35 | −2.72 | 11% | −8.7 | −307 |
+
+**Conclusion: the strategy does not work.**
+- Before costs the residuals mean-revert only slightly: +0.35bp per trade, std about 3bp, so not significant.
+- Costs are about 1.5bp per round trip, which wipes that out.
+- After the seasonal, carry and floor adjustments, rich/cheap at this granularity is mostly mark noise.
+- Caveats:
+  - Universe: bonds outstanding today only, a survivorship bias.
+  - Prices are FedInvest indications, not dealer quotes.
+  - Parameters were set before running, not tuned.
 
 ## 6. Failures and limitations
 

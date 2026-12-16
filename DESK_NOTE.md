@@ -32,6 +32,7 @@
 - **Target and stop.** Target 1.4bp, i.e. +$28k. Stop at 6.0bp, i.e. −$18k.
 - **Carry.** +$65k over 3 months, *but $52k of that is seasonal*: you are net short $7.7mm of inflation-linked market value, which benefits from the falling reference CPI. Ex-seasonal carry is +$13k over 3 months and −$2k over 1 month. Treat the seasonal part as compensation for the CPI exposure, not as value.
 - **Costs.** FedInvest buy/sell indications imply about 1.9bp ($19k) round trip, so the edge is about $9k plus ex-seasonal carry. This is a small trade.
+- **Health warning.** A systematic version of this signal lost money over 2025–26: 113 trades, +0.35bp gross, −1.19bp per trade after FedInvest costs (RESULTS section 5). Trade it only on dealer-confirmed levels, as a carry-positive tactical position, not as a model edge.
 
 ### What would make me wrong
 1. **Gasoline rebounds** in the second half of December. Every +10c on December's average pump price adds about +0.1 to the headline nowcast.
