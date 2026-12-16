@@ -3,13 +3,20 @@
 The key lives in .env in the project root. We accept either
     FRED_API_KEY=abc123...
 or a bare 32 character key on its own line. The key is never printed.
+
+Two environment variables exist for running the tests without network access
+(this is how CI runs them):
+    TIPS_DATA_RAW   read raw data from this folder instead of data/raw
+                    (CI points it at tests/fixtures/raw)
+    TIPS_OFFLINE=1  use cached files whatever their age; never download
 """
 import os
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_RAW = ROOT / "data" / "raw"
+DATA_RAW = Path(os.environ.get("TIPS_DATA_RAW", ROOT / "data" / "raw")).resolve()
+OFFLINE = os.environ.get("TIPS_OFFLINE", "") == "1"
 DATA_PROCESSED = ROOT / "data" / "processed"
 DATA_MANUAL = ROOT / "data" / "manual"
 OUTPUTS = ROOT / "outputs"

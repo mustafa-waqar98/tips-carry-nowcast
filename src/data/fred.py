@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-from src.config import DATA_RAW, fred_api_key
+from src.config import DATA_RAW, OFFLINE, fred_api_key
 
 BASE = "https://api.stlouisfed.org/fred"
 CACHE = DATA_RAW / "fred"
@@ -52,6 +52,8 @@ def _cache_path(name):
 
 
 def _fresh(path, max_age_hours):
+    if OFFLINE:
+        return path.exists()
     return path.exists() and (time.time() - path.stat().st_mtime) < max_age_hours * 3600
 
 

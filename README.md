@@ -85,7 +85,8 @@ pip install -r requirements.txt
 echo "FRED_API_KEY=your_32_char_key" > .env      # free key from fred.stlouisfed.org
 python run_all.py                   # everything from scratch (~5-15 min, mostly downloads)
 python update_daily.py              # daily refresh: prices, nowcast, carry, RV, dashboard
-pytest -q                           # tests (data-dependent ones skip without a cache)
+pytest -q                           # tests; or offline on the fixtures:
+TIPS_DATA_RAW=tests/fixtures/raw TIPS_OFFLINE=1 pytest -q
 open outputs/dashboard.html
 ```
 
@@ -100,13 +101,13 @@ Market fixings or zero-coupon swap quotes can be added to `data/manual/` (see it
 
 ## Tests
 
-- **TIPS math:** hand-checked examples, plus every published Treasury index ratio.
+- **TIPS math:** hand-checked examples, plus all 9,419 published Treasury index ratios from Feb 2026 to Jan 2027, compared digit for digit with a committed TreasuryDirect extract.
 - **Look-ahead:**
   - a perturbation test that multiplies all data published after the nowcast date by 10 and checks the nowcast does not move;
   - a positive control that it *does* move when known data change;
   - checks that model selection and error bands use only past months.
 - **Carry/RV:** sanity checks.
-- CI runs on every push (`.github/workflows/tests.yml`).
+- CI runs on every push (`.github/workflows/tests.yml`), offline, on small committed fixtures (`tests/fixtures/`): public-domain TreasuryDirect, BLS and EIA data, plus synthetic stand-ins for the rent series that cannot be redistributed. Only the yield-curve tests skip there.
 
 ## Limitations (more in RESULTS.md)
 

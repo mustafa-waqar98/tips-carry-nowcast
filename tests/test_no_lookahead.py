@@ -7,6 +7,8 @@ Zillow rents) and recompute. If the nowcast changes at all, it was peeking.
 
 These tests need the cached FRED data (run run_all.py once); they skip otherwise.
 """
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -138,7 +140,11 @@ def test_model_selection_only_uses_past_targets():
     try:
         bt = ev.load_candidates()
     except FileNotFoundError:
-        pytest.skip("backtest not run")
+        # CI: a committed copy of the backtest's candidate nowcasts (our own results)
+        fx = Path(__file__).resolve().parent / "fixtures" / "processed"
+        if not (fx / "bt_cand.parquet").exists():
+            pytest.skip("backtest not run")
+        bt = {k: pd.read_parquet(fx / f"bt_{k}.parquet") for k in ("cand", "leaf_actual")}
     full = ev.select_models(bt)
     cut = pd.Timestamp("2020-06-01")
     bt_cut = {k: v[v["target"] <= cut] for k, v in bt.items()}

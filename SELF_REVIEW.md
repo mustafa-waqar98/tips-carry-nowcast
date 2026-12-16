@@ -49,7 +49,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 ## Engineering
 
 - **The clean-clone rerun found a real bug.** The pipeline relied on a file only the data subagent's script had written. Fixed. The rerun from a fresh clone reproduced the eval metrics to 4 decimals; small differences come from FRED indicator data updated during the day.
-- **CI.** CI runs the TIPS math and carry tests. Data-dependent tests (Treasury index ratios, look-ahead) skip in CI because raw data are not committed. Run `pytest` locally after `run_all.py` to execute them.
+- **CI.** CI runs every test except the yield-curve ones, offline, on committed fixtures (`tests/fixtures/`): the 9,419 published index ratios, the CPI vintages and fuel prices the look-ahead test needs, and synthetic rent series in place of the Zillow and Apartment List files, which cannot be redistributed.
 
 ## Follow-up (15 Dec, later)
 

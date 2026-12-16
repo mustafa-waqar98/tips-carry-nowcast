@@ -14,7 +14,11 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      # Data-dependent tests (index ratios vs Treasury, look-ahead perturbation)
-      # skip when the data cache is absent; the TIPS math and carry tests always run.
+      # Data-dependent tests (all 9,419 published index ratios, the look-ahead
+      # perturbation test) run on the committed fixtures, offline.
+      # See tests/fixtures/README.md.
       - name: Run tests
+        env:
+          TIPS_DATA_RAW: tests/fixtures/raw
+          TIPS_OFFLINE: "1"
         run: pytest -q -rs

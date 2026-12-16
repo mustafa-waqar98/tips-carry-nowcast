@@ -45,7 +45,7 @@ from datetime import date
 import pandas as pd
 import requests
 
-from src.config import DATA_RAW
+from src.config import DATA_RAW, OFFLINE
 
 CACHE = DATA_RAW / "rents"
 CACHE.mkdir(parents=True, exist_ok=True)
@@ -59,6 +59,8 @@ APTLIST_PAGE = "https://www.apartmentlist.com/research/category/data-rent-estima
 
 
 def _fresh(path, max_age_hours):
+    if OFFLINE:
+        return path.exists()
     return path.exists() and (time.time() - path.stat().st_mtime) < max_age_hours * 3600
 
 
