@@ -28,12 +28,21 @@ TEXT, TEXT2, GRID = "#191919", "#666666", "#ececec"
 FONT = "Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif"
 
 
-def _layout(fig, title, subtitle=None, height=380, **kw):
+def _wrap(text, width):
+    """Plotly titles do not wrap: break long takeaways onto lines by hand."""
+    import textwrap
+    return "<br>".join(textwrap.wrap(text, width))
+
+
+def _layout(fig, title, subtitle=None, height=380, wrap=120, **kw):
+    title = _wrap(title, wrap)
+    subtitle = _wrap(subtitle, int(wrap * 1.25)) if subtitle else None
+    n_lines = title.count("<br>") + (subtitle.count("<br>") + 1 if subtitle else 0)
     t = f"<b>{title}</b>" + (f"<br><span style='font-size:13px;color:{TEXT2}'>{subtitle}</span>" if subtitle else "")
     fig.update_layout(
         title=dict(text=t, x=0, xanchor="left", font=dict(size=17, color=TEXT)),
         font=dict(family=FONT, size=12, color=TEXT), height=height,
-        paper_bgcolor="white", plot_bgcolor="white", margin=dict(l=60, r=30, t=80, b=50),
+        paper_bgcolor="white", plot_bgcolor="white", margin=kw.pop("margin", dict(l=60, r=30, t=60 + 20 * n_lines, b=50)),
         hovermode=kw.pop("hovermode", "x unified"),
         legend=kw.pop("legend", dict(orientation="h", y=-0.18, x=0)),
         **kw)
@@ -206,7 +215,7 @@ def chart_components(comps):
     title = f"Gasoline subtracts {abs(g['gasoline']):.0f}bp; shelter adds {g['rent'] + g['oer']:.0f}bp: energy decides the headline print"
     fig = _layout(fig, title, "Contribution to headline SA m/m, basis points (component SA change x relative importance).",
                   height=420, hovermode="closest", showlegend=False)
-    fig.update_layout(margin=dict(l=250))
+    fig.update_layout(margin=dict(l=250, r=30, t=90, b=50))
     fig.update_xaxes(title="bp of headline", showgrid=True, gridcolor=GRID)
     return fig
 
@@ -216,7 +225,9 @@ def chart_components(comps):
 # ---------------------------------------------------------------------------
 
 def chart_carry(carry):
-    c = carry[(carry.horizon_m == 3) & (carry.maturity > carry.s1 + pd.Timedelta(days=180))].sort_values("maturity")
+    # Bonds under 1.5 years are left out of the chart (they are in the table):
+    # their tiny DV01 turns small price moves into huge bp figures.
+    c = carry[(carry.horizon_m == 3) & (carry.maturity > carry.s1 + pd.Timedelta(days=550))].sort_values("maturity")
     lab = [f"{r.coupon * 100:.3g}% {r.maturity:%b-%y}" for r in c.itertuples()]
     fig = go.Figure()
     fig.add_trace(go.Bar(x=lab, y=c["total_flat_be_bp"], name="Carry if CPI accrued at a flat breakeven",
@@ -230,7 +241,7 @@ def chart_carry(carry):
     title = (f"Every TIPS has negative 3-month carry on the nowcast, and seasonality is most of it: "
              f"{ten.coupon * 100:.3g}% {ten.maturity:%b-%y} carries {ten.total_bp:+.1f}bp vs {ten.total_flat_be_bp:+.1f}bp on a flat breakeven")
     fig = _layout(fig, title, "3-month carry in bp of real yield (P&L / DV01), financed at SOFR, real yield unchanged. "
-                  "Short maturities show the largest swings because the same price change is divided by a small DV01.",
+                  "Bonds over 1.5 years shown; shorter ones are in the table.",
                   height=460, barmode="group", bargap=0.25, bargroupgap=0.1)
     fig.update_yaxes(title="bp of real yield over 3 months")
     fig.update_xaxes(tickangle=-60, tickfont=dict(size=10))
@@ -285,10 +296,10 @@ def chart_rv(rvt):
                              customdata=np.c_[otr["cusip"], otr["rich_cheap_bp"]],
                              hovertemplate="%{customdata[0]}: %{y:.1f}bp, residual %{customdata[1]:+.1f}bp<extra></extra>"))
     short = d[d["years"] < 2.5]
-    spread = (short["be_raw"].max() - short["be_raw"].min()) * 1e4
-    adj_spread = (short["be_adj"].max() - short["be_adj"].min()) * 1e4
-    title = (f"Seasonal, carry and floor adjustments collapse the front-end breakeven dispersion from {spread:.0f}bp to "
-             f"{adj_spread:.0f}bp: most of the 'value' in short TIPS is calendar, not mispricing")
+    lift = ((short["be_adj"] - short["be_raw"]) * 1e4)
+    long_ = d[(d["years"] > 2.5) & d["in_fit"]]
+    title = (f"Seasonal, carry and floor adjustments move front-end breakevens by {lift.min():+.0f} to {lift.max():+.0f}bp; "
+             f"beyond 2.5 years the adjusted curve is smooth (residuals within ±{long_['rich_cheap_bp'].abs().max():.0f}bp)")
     fig = _layout(fig, title, "Breakeven vs matched-maturity Treasury par yield, bp. Adjusted = 3-month forward (SOFR financing, nowcast CPI), "
                   "seasonally adjusted, deflation floor stripped.", height=440, hovermode="closest")
     fig.update_xaxes(title="Years to maturity")
