@@ -258,7 +258,7 @@ Q2. Why use market rents with a 6 to 12 month lag?
  a) Zillow is late  b) BLS re-prices each rental unit every 6 months, so CPI rent moves slowly  c) rents are seasonal  d) random choice
 
 Q3. A complex model is used for a component only when:
- a) it is newer  b) it beat the simple ones over the past 36 real-time months  c) the user asks  d) always
+ a) it is newer  b) it beat the simple ones over the past 36 real-time months  c) someone overrides it  d) always
 
 ---
 

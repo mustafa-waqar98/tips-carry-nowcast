@@ -1,4 +1,4 @@
-"""Compare the nowcast with market-implied CPI (fixings / ZC swaps) if the user filled data/manual/.
+"""Compare the nowcast with market-implied CPI (fixings / ZC swaps) if data/manual/ has been filled in.
 
 Nothing runs on made-up numbers: if the CSVs are empty this says so and stops.
 """

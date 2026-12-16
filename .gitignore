@@ -1,6 +1,5 @@
 .env
 substack/
-PROMPT.md
 *.wav
 *.mp3
 *.aiff
@@ -16,5 +15,5 @@ __pycache__/
 .DS_Store
 .clean_clone/
 
-# Local process notes (plan, progress log, resume bullets), never published
+# Local notes, never published
 private/

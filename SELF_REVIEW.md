@@ -9,7 +9,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 | Reference CPI: CPI[m-3] + (d-1)/D × (CPI[m-2] − CPI[m-3]), NSA CPI-U | Correct; matches Treasury on all 9,419 published CUSIP-days |
 | Truncate to 6dp then round to 5dp, for both reference CPI and index ratio | Correct (unit tests, incl. a truncation edge case) |
 | Missing-CPI fallback (Oct 2025) | Correct; reproduces Treasury's 325.604 |
-| FedInvest prices are real clean prices | Verified by the data subagent against 8 reopening auctions (implied yields within 0–4bp of the auction stop when read as real) |
+| FedInvest prices are real clean prices | Verified against 8 reopening auctions (implied yields within 0–4bp of the auction stop when read as real) |
 | Accrued: actual/actual on real par, times index ratio | Correct |
 | Deflation floor on final principal only, not coupons | Correct |
 | Yield convention: street semiannual, simple yield in the final coupon period | **Fixed** (15 Dec): the final period now uses simple interest; this matters for the front-end seasonal strategy. |
@@ -48,24 +48,32 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 
 ## Engineering
 
-- **The clean-clone rerun found a real bug.** The pipeline relied on a file only the data subagent's script had written. Fixed. The rerun from a fresh clone reproduced the eval metrics to 4 decimals; small differences come from FRED indicator data updated during the day.
+- **Reruns found real bugs, three so far.**
+  - The first fresh-clone rerun showed the pipeline relied on a file that only a one-off download script had written. Fixed.
+  - ALFRED's vintage end dates are inclusive and I had treated them as exclusive. On the four January releases where BLS revised seasonal factors on release day, the SA history known the evening before came back empty. Fixing it moved headline RMSE from 0.145 to 0.141 and put eight January months back into the seasonal strategy. There is now a regression test.
+  - The rich/cheap backtest read every cached FedInvest day. Once the seasonal strategy had cached scattered days back to 2015, the backtest's sample changed under it. It is now pinned to the daily history from 2 January 2025.
 - **CI.** CI runs every test except the yield-curve ones, offline, on committed fixtures (`tests/fixtures/`): the 9,419 published index ratios, the CPI vintages and fuel prices the look-ahead test needs, and synthetic rent series in place of the Zillow and Apartment List files, which cannot be redistributed.
 
-## Follow-up (15 Dec, later)
+## Known limitations and next steps
 
-Top two weaknesses, each given 30 minutes:
-1. **FedInvest marks are not a market.** Not fixable without dealer or BVAL data. Mitigated in the new strategy with cost floors (1/32 TIPS, 1/128 nominal) on top of the FedInvest spreads.
-2. **Unverified weights.** Checked against BLS (see above). The residual errors are documented, not fixed: the missing FRED series would be needed.
+My own list of what is still weak, roughly in the order I would work on it.
 
-Also fixed along the way:
-- the final-period yield convention;
-- survivorship (the new strategy uses every TIPS ever issued);
-- matched-CUSIP breakevens in the strategy.
+**Limitations I know about**
+1. **FedInvest marks are not a market.** The rich/cheap residuals (mostly within ±3bp) are the same size as the mark noise, and the residual strategy loses after costs. I cannot fix this without dealer runs or BVAL. In the seasonal strategy I put cost floors (1/32 for TIPS, 1/128 for nominals) under the FedInvest spreads, which makes the cost assumption punitive rather than optimistic.
+2. **The edge over the Cleveland Fed is marginal.** DM p = 0.045 over the full sample, but 0.08 without the single best month, and on headline Brier the two are level. I describe it as "at least as good", not "better".
+3. **The probability bands trade one error for another.** The Student-t fixed the thin tails of the normal (90% bands now cover 89% of headline outcomes), but its inner bands are too wide (the 50% band covers 66%). I picked it from three methods by a rule I fixed in advance, but on the full sample.
+4. **Seasonal carry: I know it is not left on the table, not why.** Carry did not predict P&L, and the 95% interval on the slope of P&L on carry (about ±0.2) rules out an unpriced seasonal path. It does not rule out partial pricing, and I have not tested the mechanism directly.
+5. **Core is an AR(1) in practice.** The largest error source is used cars, and the best leading data (Manheim) is not free.
+6. **Weights are estimated.** They are within 0.34pp of the BLS table on average, with known misses where FRED lacks the sibling indexes (new vehicles, medical services, airfares).
+7. **Market data with no vintages.** Zillow, Apartment List and EIA series are latest-vintage only. Rents enter only at 6+ month lags, which limits the damage.
+8. **Financing at SOFR.** No term repo and no specialness, which matters most for on-the-run issues.
+9. **The yield-curve tests do not run in CI.** They need the Fed's GSW files, which are not in the fixtures.
+10. **The dashboard shows Cleveland Fed nowcasts** as a comparison, with attribution. The committed backtest CSV leaves their values out.
 
-## What I would do next
-
-1. Compare the nowcast with market-implied CPI fixings: the seasonal strategy shows that constant-yield carry is already priced.
-2. Add used-car auction prices if any source is available; it is the main core error.
-3. Replace FedInvest marks with dealer bid/ask or Bloomberg BVAL, and rerun the RV backtest.
-4. Add CPI fixing swaps in `data/manual/` to compare the NSA nowcast with market-implied fixings, and quote breakevens vs ZC swaps as well.
-5. Term repo / specialness for financing.
+**Next steps**
+1. **Compare the NSA nowcast with CPI fixing swaps.** This is the clean test of whether the forecast has tradable value: same CPI print, same units, no duration or financing to strip out. `data/manual/cpi_fixings.csv` is the template.
+2. **Test the pricing mechanism directly:** regress raw minus seasonally adjusted front breakevens on the projected seasonal path.
+3. **Replace FedInvest marks** with dealer bid/ask or BVAL, and rerun the rich/cheap backtest.
+4. **Used-car auction data** for core, if a source is available.
+5. **Quote breakevens against matched nominal CUSIPs and zero-coupon swaps** as well as the par curve, and add term repo.
+6. **Show 3-month carry in price (32nds) next to bp of yield** in the carry table, since bp figures on short bonds are hard to read.
