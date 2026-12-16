@@ -48,8 +48,14 @@ def pct(level, T):
 # Step 1: run every candidate model for every target month (slow part, cached)
 # ---------------------------------------------------------------------------
 
-def run_candidates(start="2013-10-01", end=None):
+def run_candidates(start="2013-10-01", end=None, cheat=False, tag=""):
+    """cheat=True deliberately uses today's revised SA data instead of the
+    vintage live at the time (a look-ahead experiment, never the real result)."""
     vint = vt.load_all_vintages()
+    if cheat:
+        far = pd.Timestamp("2262-01-01") - pd.Timedelta(days=1)
+        vint = {k: (v.assign(realtime_start=pd.Timestamp("1900-01-01"))[v["realtime_end"] > far]
+                    if k[1] == "sa" else v) for k, v in vint.items()}
     full_cal = vt.release_calendar()
     cal = full_cal[start:end] if end else full_cal[start:]
     cand_rows, act_rows, w_rows, tgt_rows = [], [], [], []
@@ -98,7 +104,7 @@ def run_candidates(start="2013-10-01", end=None):
         "targets": pd.DataFrame(tgt_rows),
     }
     for k, v in out.items():
-        v.to_parquet(DATA_PROCESSED / f"bt_{k}.parquet")
+        v.to_parquet(DATA_PROCESSED / f"bt{tag}_{k}.parquet")
     return out
 
 
@@ -111,8 +117,36 @@ def ar1_forecast(level, n=120):
     return b[0] + b[1] * x.values[-1]
 
 
-def load_candidates():
-    return {k: pd.read_parquet(DATA_PROCESSED / f"bt_{k}.parquet") for k in ("cand", "leaf_actual", "weights", "targets")}
+def load_candidates(tag=""):
+    return {k: pd.read_parquet(DATA_PROCESSED / f"bt{tag}_{k}.parquet") for k in ("cand", "leaf_actual", "weights", "targets")}
+
+
+def lookahead_experiment():
+    """Deliberate look-ahead: rerun the backtest on revised SA data and compare.
+
+    In the cheat run the model's inputs are today's (revised) SA history, but
+    the score is still against the first print, as in the honest run.
+    """
+    try:
+        bt = load_candidates("_cheat")
+    except FileNotFoundError:
+        bt = run_candidates(cheat=True, tag="_cheat")
+    # Score against the honest first prints (the cheat panel's "actuals" are revised).
+    honest_t = load_candidates()["targets"].set_index("target")
+    act_cols = ["act_head", "act_core", "act_head_nsa", "act_nsa_level", "act_sf"]
+    tg = bt["targets"].set_index("target")
+    tg[act_cols] = honest_t.loc[tg.index, act_cols]
+    bt["targets"] = tg.reset_index()
+    # Leaf-level model selection also has to be scored on first-release components
+    bt["leaf_actual"] = load_candidates()["leaf_actual"]
+    chosen = select_models(bt)
+    t = add_cleveland(aggregate_nowcast(bt, chosen))
+    t, summ = score(t)
+    honest = pd.read_csv(OUTPUTS / "nowcast_eval_summary.csv")
+    m = honest.merge(summ, on=["series", "model"], suffixes=("_honest", "_lookahead"))
+    m = m[["series", "model", "rmse_honest", "rmse_lookahead", "rounded_hit_honest", "rounded_hit_lookahead"]]
+    m.to_csv(OUTPUTS / "lookahead_experiment.csv", index=False)
+    return m
 
 
 # ---------------------------------------------------------------------------
