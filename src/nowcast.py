@@ -257,13 +257,98 @@ def model_jet(ctx, leaf):
         indicator_dlog("jet", m, a), indicator_dlog("jet", m - relativedelta(months=1), a)])
 
 
-def model_rent_zillow(ctx, leaf):
-    sa_mm = ctx["sa_mm"][leaf]
+_aptlist = None
 
-    def feats(m, a):
-        own = sa_mm[:m - relativedelta(months=1)].dropna().iloc[-3:].mean()
-        return [own, zori_yoy(m - relativedelta(months=9), a)]
-    return _indicator_regression(ctx, leaf, "sa", feats, window=72)
+
+def market_rent_yoy(source, month, as_of):
+    """Year-over-year growth of a market rent index for `month`, if public by as_of.
+
+    zillow:   ZORI, month M published around the 16th of M+1 (since 2015)
+    aptlist:  Apartment List national rent, month M published around the 1st of M+1 (since 2017)
+    Neither keeps vintages, so history may have been revised a little since.
+    """
+    global _zori, _aptlist
+    month = pd.Timestamp(month)
+    if source == "zillow":
+        if _zori is None:
+            from src.data import rents
+            _zori = monthly(rents.zillow_zori(sa=False))
+        s, lag_days = _zori, 16
+    else:
+        if _aptlist is None:
+            from src.data import rents
+            _aptlist = monthly(rents.apartment_list())
+        s, lag_days = _aptlist, 1
+    if month + relativedelta(months=1, days=lag_days) > pd.Timestamp(as_of):
+        return np.nan
+    prev = month - relativedelta(months=12)
+    if month not in s.index or prev not in s.index:
+        return np.nan
+    return s[month] / s[prev] - 1
+
+
+def model_rent_market(source, lag, own_k=6):
+    """Rent/OER SA m/m on its own trailing mean plus market rent y/y `lag` months back.
+
+    Why a lag: BLS prices each rental unit only every 6 months (six panels) and
+    CPI rent is an average over the whole stock of existing leases, so new-lease
+    market rents (Zillow, Apartment List) lead CPI rent by roughly 6-12 months.
+    """
+    def f(ctx, leaf):
+        sa_mm = ctx["sa_mm"][leaf]
+
+        def feats(m, a):
+            own = sa_mm[:m - relativedelta(months=1)].dropna().iloc[-own_k:].mean()
+            return [own, market_rent_yoy(source, m - relativedelta(months=lag), a)]
+        return _indicator_regression(ctx, leaf, "sa", feats, window=72)
+    f.__name__ = f"model_rent_{source}_lag{lag}"
+    return f
+
+
+def model_rent_zillow(ctx, leaf):
+    return model_rent_market("zillow", 9, own_k=3)(ctx, leaf)
+
+
+# PPI leaders. Same-month PPI is usually released the day AFTER CPI (checked
+# for 2024-2026 in outputs/ppi_cpi_release_timing.csv), so these models use the
+# previous month's PPI change, read from the ALFRED vintage live on as_of.
+PPI = {
+    "physician": "WPS511101",       # PPI physician care, SA
+    "hospital_in": "WPS512101",     # PPI hospital inpatient care, SA
+    "airline": "WPS3022",           # PPI airline passenger services, SA
+    "auto_ins": "PCU9241269241261", # PPI private passenger auto insurance premiums, NSA
+    "motor_veh": "WPS141101",       # PPI passenger cars, SA
+}
+_ppi_vint = {}
+_ppi_snap = {}
+
+
+def ppi_mm(name, month, as_of):
+    """PPI m/m change for `month` as known on as_of (NaN if not yet published)."""
+    key = (name, pd.Timestamp(as_of))
+    if key not in _ppi_snap:
+        if name not in _ppi_vint:
+            _ppi_vint[name] = fred.get_all_vintages(PPI[name])
+        _ppi_snap[key] = monthly(fred.as_of(_ppi_vint[name], as_of))
+    s = _ppi_snap[key]
+    month = pd.Timestamp(month)
+    prev = month - relativedelta(months=1)
+    if month in s.index and prev in s.index:
+        return s[month] / s[prev] - 1
+    return np.nan
+
+
+def model_ppi(names, own_k=6):
+    """Leaf SA m/m on its own trailing mean plus last month's PPI changes."""
+    def f(ctx, leaf):
+        sa_mm = ctx["sa_mm"][leaf]
+
+        def feats(m, a):
+            own = sa_mm[:m - relativedelta(months=1)].dropna().iloc[-own_k:].mean()
+            return [own] + [ppi_mm(n, m - relativedelta(months=1), a) for n in names]
+        return _indicator_regression(ctx, leaf, "sa", feats, window=72)
+    f.__name__ = "model_ppi_" + "_".join(names)
+    return f
 
 
 CANDIDATES = {leaf: [model_mean(3), model_mean(6), model_mean(12), model_mean(24), model_ar1, model_ar(120)]
@@ -271,8 +356,13 @@ CANDIDATES = {leaf: [model_mean(3), model_mean(6), model_mean(12), model_mean(24
 CANDIDATES["gasoline"] = [model_gas, model_mean(3), model_ar1]
 CANDIDATES["other_energy"] = CANDIDATES["other_energy"] + [model_energy]
 CANDIDATES["airfares"] = CANDIDATES["airfares"] + [model_jet]
-CANDIDATES["rent"] = CANDIDATES["rent"] + [model_rent_zillow]
-CANDIDATES["oer"] = CANDIDATES["oer"] + [model_rent_zillow]
+RENT_MODELS = [model_rent_market(src, lag) for src in ("zillow", "aptlist") for lag in (6, 9, 12)]
+CANDIDATES["rent"] = CANDIDATES["rent"] + RENT_MODELS
+CANDIDATES["oer"] = CANDIDATES["oer"] + RENT_MODELS
+CANDIDATES["medical_services"] = CANDIDATES["medical_services"] + [model_ppi(["physician", "hospital_in"])]
+CANDIDATES["airfares"] = CANDIDATES["airfares"] + [model_ppi(["airline"])]
+CANDIDATES["transport_ex_airfares"] = CANDIDATES["transport_ex_airfares"] + [model_ppi(["auto_ins"])]
+CANDIDATES["new_vehicles"] = CANDIDATES["new_vehicles"] + [model_ppi(["motor_veh"])]
 
 
 # ---------------------------------------------------------------------------
@@ -375,7 +465,12 @@ def nowcast_live(as_of=None, horizon_extra=1):
                         for leaf in LEAVES]).set_index("leaf")
     sel["w_all"] = L["w_all"] * 100
     sel["contrib_head_bp"] = sel["sa_mm"] * L["w_all"] * 1e4
-    head, core = aggregate(sel["sa_mm"], L["w_all"], L["w_core"])
+    head, core_bu = aggregate(sel["sa_mm"], L["w_all"], L["w_core"])
+    # Core: same real-time rule as the backtest (bottom-up, AR(1) or 50/50 mix)
+    t_bt = pd.read_csv(ev.DATA_PROCESSED / "nowcast_backtest_full.csv", parse_dates=["target"])
+    core_ar = ev.ar1_forecast(monthly(known[("core", "sa")])) / 100
+    core_rule = ev.live_core_choice(t_bt)
+    core = {"bottom_up": core_bu, "ar1": core_ar, "mix": 0.5 * core_bu + 0.5 * core_ar}[core_rule]
 
     # Error scales from the backtest's real-time errors (same rule as evaluate.py)
     t = pd.read_csv(ev.DATA_PROCESSED / "nowcast_backtest_full.csv", parse_dates=["target"])
@@ -409,7 +504,8 @@ def nowcast_live(as_of=None, horizon_extra=1):
         sf_g_T = seasonals.project_factor(sf_g, T, "drift")
         sf_g_T2 = seasonals.project_factor(pd.concat([sf_g, pd.Series({T: sf_g_T})]), T2, "drift")
         leaf2["gasoline"] = seasonals.nsa_to_sa_mm(nsa_gas2, sf_g_T, sf_g_T2)
-    head2, core2 = aggregate(leaf2, L["w_all"], L["w_core"])
+    head2, _ = aggregate(leaf2, L["w_all"], L["w_core"])
+    core2 = core  # trailing-mean/AR core: the two-step forecast is the same
     sf_ext = pd.concat([sf, pd.Series({T: sf_T})])
     sf_T2 = seasonals.project_factor(sf_ext, T2, "drift")
     sa_T2 = sa_T * (1 + head2)
@@ -419,6 +515,7 @@ def nowcast_live(as_of=None, horizon_extra=1):
     out = {
         "as_of": as_of, "target": T, "last_released": last, "models": choice,
         "leaves": sel, "head_sa_mm": head * 100, "core_sa_mm": core * 100,
+        "core_rule": core_rule, "core_bottom_up": core_bu * 100, "core_ar1": core_ar * 100,
         "sigma_head": sig["head"], "sigma_core": sig["core"], "sigma_nsa_level": sig["nsa"],
         "nsa_prev": nsa_all[last], "sa_prev": sa_all[last], "sf_T": sf_T, "nsa_level": nsa_T,
         "nsa_mm": (nsa_T / nsa_all[last] - 1) * 100,

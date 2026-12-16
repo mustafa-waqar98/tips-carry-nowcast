@@ -1,6 +1,6 @@
 method,n,rmse_index_pts,rmse_pct
-bottom-up NSA,132,0.5103868516683854,0.17536343939881185
-"top-down, factor = same month last year",128,0.4170119207591948,0.1493396349605636
-"top-down, factor with drift",128,0.41851441889518354,0.14986373297711666
+bottom-up NSA,132,0.5105689185425374,0.17539617962818665
+"top-down, factor = same month last year",128,0.4157542112313956,0.14902788225607114
+"top-down, factor with drift",128,0.4165736411121247,0.14938525188515347
 "seasonal factor projection error (same), % of index",128,,0.03983888041974417
 "seasonal factor projection error (drift), % of index",128,,0.02980651230341748

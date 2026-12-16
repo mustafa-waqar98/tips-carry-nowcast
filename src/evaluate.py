@@ -153,6 +153,7 @@ def aggregate_nowcast(bt, chosen):
         "nc_head_nsa": g.apply(lambda d: (d.w_all * d.nsa_mm).sum() / d.w_all.sum() * 100, include_groups=False),
     }).reset_index()
     t = bt["targets"].merge(out, on="target", how="left")
+    t = select_core(t)
     # NSA level: bottom-up, and top-down through the projected headline factor
     t["nc_nsa_level_bottom_up"] = t["head_nsa_prev"] * (1 + t["nc_head_nsa"] / 100)
     for m in ("same", "drift"):
@@ -161,6 +162,38 @@ def aggregate_nowcast(bt, chosen):
     # (it beat bottom-up NSA aggregation in the backtest; see DECISIONS.md).
     t["nc_nsa_level"] = t["nc_nsa_level_td_drift"]
     return t
+
+
+CORE_SELECT_WINDOW = 36
+
+
+def select_core(t):
+    """Final core nowcast: real-time choice among bottom-up, AR(1) and their 50/50 mix.
+
+    Bottom-up core alone lost to a 10-year AR(1) out of sample (DM p=0.06),
+    mostly because used-vehicle prices cannot be forecast without the Manheim
+    index. Each month this rule picks whichever of the three had the lowest
+    RMSE over the previous 36 months (24 minimum, bottom-up before that).
+    It only uses errors of months already released, so it is out of sample.
+    """
+    t = t.sort_values("target").reset_index(drop=True)
+    t["nc_core_bottom_up"] = t["nc_core"]
+    cands = pd.DataFrame({"bottom_up": t["nc_core"], "ar1": t["ar_core"], "mix": 0.5 * t["nc_core"] + 0.5 * t["ar_core"]})
+    err2 = cands.sub(t["act_core"], axis=0) ** 2
+    roll = err2.shift(1).rolling(CORE_SELECT_WINDOW, min_periods=24).mean()
+    pick = roll.apply(lambda r: r.idxmin() if r.notna().all() else "bottom_up", axis=1)
+    t["core_choice"] = pick
+    t["nc_core"] = [cands.loc[i, pick[i]] for i in cands.index]
+    return t
+
+
+def live_core_choice(t):
+    """The core rule's choice for the next (unreleased) month."""
+    t = t.sort_values("target")
+    cands = pd.DataFrame({"bottom_up": t["nc_core_bottom_up"], "ar1": t["ar_core"],
+                          "mix": 0.5 * t["nc_core_bottom_up"] + 0.5 * t["ar_core"]})
+    err2 = cands.sub(t["act_core"], axis=0) ** 2
+    return err2.iloc[-CORE_SELECT_WINDOW:].mean().idxmin()
 
 
 def add_cleveland(t):

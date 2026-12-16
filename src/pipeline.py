@@ -54,7 +54,8 @@ def live_nowcast(as_of=None):
         "core2_sa_mm": live["core2_sa_mm"], "nsa_level2": live["nsa_level2"], "nsa2_mm": live["nsa2_mm"],
         "sigma_nsa_level2": live["sigma_nsa_level2"],
         "nsa_level_quantiles": {str(k): v for k, v in live["nsa_level_quantiles"].items()},
-        "models": live["models"],
+        "models": live["models"], "core_rule": live["core_rule"],
+        "core_bottom_up": live["core_bottom_up"], "core_ar1": live["core_ar1"],
     }
     try:
         cf = cleveland.latest_nowcast()
