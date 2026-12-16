@@ -472,12 +472,14 @@ def nowcast_live(as_of=None, horizon_extra=1):
     core_rule = ev.live_core_choice(t_bt)
     core = {"bottom_up": core_bu, "ar1": core_ar, "mix": 0.5 * core_bu + 0.5 * core_ar}[core_rule]
 
-    # Error scales from the backtest's real-time errors (same rule as evaluate.py)
+    # Error distributions from the backtest's last SIGMA_WINDOW real-time errors
+    # (same method as evaluate.py; surprise = actual - nowcast)
     t = pd.read_csv(ev.DATA_PROCESSED / "nowcast_backtest_full.csv", parse_dates=["target"])
-    sig = {}
+    sig, dist = {}, {}
     for col, err in (("head", t["err_nc_head"]), ("core", t["err_nc_core"]), ("nsa", t["err_nsa_level"])):
         e = err.dropna().iloc[-ev.SIGMA_WINDOW:]
         sig[col] = 1.4826 * e.abs().median()
+        dist[col] = ev.ErrorDist(-e)
 
     sa_all = monthly(known[("all", "sa")])
     nsa_all = monthly(known[("all", "nsa")])
@@ -519,14 +521,20 @@ def nowcast_live(as_of=None, horizon_extra=1):
         "sigma_head": sig["head"], "sigma_core": sig["core"], "sigma_nsa_level": sig["nsa"],
         "nsa_prev": nsa_all[last], "sa_prev": sa_all[last], "sf_T": sf_T, "nsa_level": nsa_T,
         "nsa_mm": (nsa_T / nsa_all[last] - 1) * 100,
-        "head_probs": pd.Series(ev.bucket_probs(head * 100, sig["head"]), index=ev.BUCKETS),
-        "core_probs": pd.Series(ev.bucket_probs(core * 100, sig["core"]), index=ev.BUCKETS),
+        "head_probs": pd.Series(ev.bucket_probs(head * 100, dist["head"]), index=ev.BUCKETS),
+        "core_probs": pd.Series(ev.bucket_probs(core * 100, dist["core"]), index=ev.BUCKETS),
         "target2": T2, "head2_sa_mm": head2 * 100, "core2_sa_mm": core2 * 100,
         "sf_T2": sf_T2, "nsa_level2": nsa_T2, "nsa2_mm": (nsa_T2 / nsa_T - 1) * 100,
         # Two-step error grows: one-step error on each month, compounding into the level.
         "sigma_nsa_level2": np.sqrt(sig["nsa"] ** 2 + (sig["head"] / 100 * nsa_T) ** 2),
         "sa_hist": sa_all, "nsa_hist": nsa_all, "sf_hist": sf,
     }
-    q = st.norm.ppf([0.05, 0.25, 0.5, 0.75, 0.95])
-    out["nsa_level_quantiles"] = pd.Series(nsa_T + q * sig["nsa"], index=[5, 25, 50, 75, 95])
+    qs = [5, 25, 50, 75, 95]
+    out["band_method"] = ev.BAND_METHOD
+    out["nsa_level_quantiles"] = pd.Series(nsa_T + dist["nsa"].ppf(np.array(qs) / 100), index=qs)
+    # Month after: this month's NSA level error plus next month's headline error
+    # carried into the level, drawn independently from the two fitted distributions.
+    rng = np.random.default_rng(0)
+    draws = nsa_T2 + dist["nsa"].sample(200_000, rng) + dist["head"].sample(200_000, rng) / 100 * nsa_T
+    out["nsa_level2_quantiles"] = pd.Series(np.percentile(draws, qs), index=qs)
     return out

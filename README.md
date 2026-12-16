@@ -34,7 +34,7 @@ Diebold-Mariano (HLN) on headline:
 - beats the random walk and AR(1) at p < 0.001;
 - vs Cleveland Fed p = 0.045. That is marginal and not robust: dropping the single most favourable month (June 2022) takes it to 0.08. The edge is concentrated in 2023–2026.
 
-Core only ties AR(1) (p = 0.86). Used cars are the largest single source of core error, and they cannot be forecast without the (paid) Manheim index. The probability bands are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands 85%. See [RESULTS.md](RESULTS.md).
+Core only ties AR(1) (p = 0.86). Used cars are the largest single source of core error, and they cannot be forecast without the (paid) Manheim index. Bucket probabilities come from a Student-t fitted on past real-time errors, which fixed the thin tails of the original normal bands (headline 90% bands now cover 89%, against 85%). See [RESULTS.md](RESULTS.md).
 
 - **TIPS math is exact.** Our reference CPI and index ratio equal Treasury's published values on **all 9,419 published CUSIP-days** (Feb 2026 to Jan 2027). That includes Treasury's fallback value for the never-published October 2025 CPI (325.604).
 - **Carry.** On today's nowcast, **all 50 TIPS have negative 3-month carry, against positive carry for all 50 on a flat-breakeven assumption.** On the 10-year, seasonality alone is −8bp of the −10bp. (Carry is in bp of real yield: P&L per 100 face ÷ inflation-adjusted DV01, over the horizon, not annualised.)
@@ -45,7 +45,7 @@ Core only ties AR(1) (p = 0.86). Used cars are the largest single source of core
 - **Seasonal carry.** Trading front-end seasonal carry does not monetise, 2015–2026, using every TIPS ever issued. The nowcast projects carry 60% more accurately than a naive rule, but realised P&L is uncorrelated with carry. Even perfect CPI foresight loses money before costs on a 1-month hold (−0.3bp per trade).
 - **Core.** Core ties AR(1); it does not beat it.
 
-Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0%** (35%), core **0.2%** (33%), NSA **334.99**. See [DESK_NOTE.md](DESK_NOTE.md).
+Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0%** (35%), core **0.2%** (31%), NSA **334.99**. See [DESK_NOTE.md](DESK_NOTE.md).
 
 ## Approach
 
@@ -60,7 +60,7 @@ Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0
   - prior-month PPI (same-month PPI comes out *after* CPI).
 - **Real-time selection.** Each month each component uses whichever candidate had the lowest real-time RMSE over the past 36 months. Complex models win only if they earn it.
 - **SA ↔ NSA** goes through explicitly projected seasonal factors. NSA level = SA nowcast × the projected headline factor, which beat bottom-up NSA aggregation.
-- **Distribution.** Each 0.1 print bucket gets a probability from a normal distribution scaled by robust real-time past errors. Calibration, Brier score and Diebold-Mariano tests are reported.
+- **Distribution.** Each 0.1 print bucket gets a probability from a Student-t fitted only on the previous 60 real-time errors. It was chosen over a normal and a smoothed empirical distribution on out-of-sample calibration. Calibration, Brier and log scores and Diebold-Mariano tests are reported.
 
 **TIPS (src/tips_math.py, src/carry.py, src/rv.py)**
 - **Treasury conventions:**

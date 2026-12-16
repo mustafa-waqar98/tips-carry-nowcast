@@ -12,18 +12,18 @@ Everything below is produced by the code in this repo (`python run_all.py`). The
 
 | Series | Model | RMSE (pp) | MAE | Rounded-print hit | Brier | 68% band covers | 90% band covers | DM vs nowcast (p) |
 |---|---|---|---|---|---|---|---|---|
-| Headline | **Nowcast** | **0.141** | 0.098 | **40%** | **0.778** | 75% | 85% | |
-| Headline | Cleveland Fed | 0.157 | 0.108 | 32% | 0.787 | 58% | 76% | −2.02 (0.045) |
-| Headline | Random walk | 0.305 | 0.233 | 11% | 0.903 | 66% | 88% | −4.22 (<0.001) |
-| Headline | AR(1) | 0.272 | 0.202 | 19% | 0.888 | 70% | 86% | −4.58 (<0.001) |
-| Core | Nowcast | 0.149 | 0.104 | 32% | 0.765 | 69% | 88% | |
-| Core | Cleveland Fed | 0.164 | 0.108 | 34% | 0.770 | 62% | 82% | −1.55 (0.12) |
-| Core | Random walk | 0.160 | 0.117 | 34% | 0.805 | 59% | 83% | −1.13 (0.26) |
-| Core | AR(1) | 0.149 | 0.106 | 31% | 0.763 | 67% | 85% | −0.18 (0.86) |
+| Headline | **Nowcast** | **0.141** | 0.098 | **40%** | 0.785 | 77% | 89% | |
+| Headline | Cleveland Fed | 0.157 | 0.108 | 32% | 0.781 | 63% | 86% | −2.02 (0.045) |
+| Headline | Random walk | 0.305 | 0.233 | 11% | 0.904 | 63% | 90% | −4.22 (<0.001) |
+| Headline | AR(1) | 0.272 | 0.202 | 19% | 0.886 | 70% | 87% | −4.58 (<0.001) |
+| Core | Nowcast | 0.149 | 0.104 | 32% | 0.764 | 68% | 88% | |
+| Core | Cleveland Fed | 0.164 | 0.108 | 34% | 0.766 | 62% | 86% | −1.55 (0.12) |
+| Core | Random walk | 0.160 | 0.117 | 34% | 0.803 | 63% | 87% | −1.13 (0.26) |
+| Core | AR(1) | 0.149 | 0.106 | 31% | 0.767 | 64% | 86% | −0.18 (0.86) |
 
 A negative DM statistic means the nowcast had the smaller squared errors.
 
-**Calibration.** The bands are normal with a robust real-time scale, and the tails are fatter than normal. Headline 68% bands cover 75% of outcomes, but 90% bands cover only 85%. Quoted "90% ranges" are closer to 85% ranges historically.
+**Calibration.** Bands and bucket probabilities come from a Student-t fitted on the previous 60 real-time errors (DECISIONS #23; comparison in `outputs/nowcast_band_comparison.csv`). The earlier normal bands were too thin in the tails: headline 90% bands covered 85% of outcomes and 95% bands 88%. With the t they cover 89% and 95%. The cost is in the centre: headline 50% and 68% bands now over-cover (66% and 77%), and the headline Brier score is slightly worse than under the normal (0.785 vs 0.778).
 
 **By regime (RMSE, pp; `outputs/nowcast_eval_by_regime.csv`)**
 
@@ -42,7 +42,7 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 
 ## 2. Findings
 
-1. **Headline.** The nowcast beats the random walk and AR(1) decisively. It beats the Cleveland Fed on RMSE, rounded-print accuracy and Brier score. Over the full sample DM p = 0.045, which is marginal and not robust: dropping the single most favourable month (June 2022) gives p = 0.08, and dropping the best two gives 0.14. The edge comes from 2023–2026 (0.094 vs 0.123, p = 0.02 within that period); in 2015–2019 and 2020–2022 the difference is not significant.
+1. **Headline.** The nowcast beats the random walk and AR(1) decisively. It beats the Cleveland Fed on RMSE and rounded-print accuracy; on headline Brier score the two are level (0.785 vs 0.781). Over the full sample DM p = 0.045, which is marginal and not robust: dropping the single most favourable month (June 2022) gives p = 0.08, and dropping the best two gives 0.14. The edge comes from 2023–2026 (0.094 vs 0.123, p = 0.02 within that period); in 2015–2019 and 2020–2022 the difference is not significant.
 2. **Gasoline is almost the whole game for headline.** EIA weekly retail gasoline explains CPI gasoline with R² ≈ 0.99 (slope 0.96). The real-time rule chose the gasoline model in every month of the scoring window (85% of months since 2013, while it was still building a track record).
 3. **Core: no method beats a 10-year AR(1).**
    - Bottom-up core alone lost to AR(1) (0.161 vs 0.149, p=0.11).

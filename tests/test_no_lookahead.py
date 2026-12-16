@@ -156,6 +156,36 @@ def test_error_bands_only_use_past_errors():
     assert s[-1] == pytest.approx(1.4826 * 0.1)
 
 
+@pytest.mark.parametrize("method", ["normal_robust", "student_t", "empirical"])
+def test_band_distributions_only_use_past_errors(method):
+    from src import evaluate as ev
+    rng = np.random.default_rng(1)
+    e = pd.Series(rng.normal(0, 0.1, 80))
+    base = ev.rolling_dists(e, method)
+    bumped = e.copy()
+    bumped.iloc[50:] *= 10  # corrupt month 50 and everything after it
+    pert = ev.rolling_dists(bumped, method)
+    q = [0.05, 0.5, 0.95]
+    # months up to and including 50 must not see the corruption...
+    for i in (30, 45, 50):
+        assert np.allclose(base[i].ppf(q), pert[i].ppf(q))
+    # ...and month 51 must (positive control)
+    assert not np.allclose(base[51].ppf(q), pert[51].ppf(q))
+    assert base[ev.SIGMA_MIN - 1] is None and base[ev.SIGMA_MIN] is not None
+
+
+def test_band_methods_are_valid_distributions():
+    from src import evaluate as ev
+    rng = np.random.default_rng(2)
+    e = rng.standard_t(4, 60) * 0.1
+    for m in ev.BAND_METHODS:
+        d = ev.ErrorDist(e, m)
+        p = ev.bucket_probs(0.2, d)
+        assert p.sum() == pytest.approx(1.0) and (p >= 0).all()
+        assert d.ppf(0.05) < d.ppf(0.5) < d.ppf(0.95)
+        assert d.cdf(d.ppf(0.9)) == pytest.approx(0.9, abs=1e-3)
+
+
 def test_positive_control_perturbing_past_data_does_change_nowcast(setup, monkeypatch):
     """Guard against the perturbation test passing trivially: corrupting data
     that WAS known on as_of must move the nowcast."""

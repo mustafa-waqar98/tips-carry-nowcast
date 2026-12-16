@@ -6,11 +6,11 @@
 
 | December CPI | Nowcast | Most likely print | Distribution of the rounded print | Cleveland Fed |
 |---|---|---|---|---|
-| Headline SA m/m | **+0.00%** | **0.0 (35%)** | −0.2: 7% · −0.1: 23% · 0.0: 35% · 0.1: 25% · 0.2: 8% | +0.05% |
-| Core SA m/m | **+0.24%** | **0.2 (33%)** | 0.1: 17% · 0.2: 33% · 0.3: 30% · 0.4: 13% | +0.24% |
-| NSA index (TIPS) | **334.99** (−0.31% m/m) | 90% range 334.43–335.54* | Nov: 336.040 | n/a |
+| Headline SA m/m | **+0.00%** | **0.0 (35%)** | −0.2: 7% · −0.1: 21% · 0.0: 35% · 0.1: 23% · 0.2: 8% | +0.05% |
+| Core SA m/m | **+0.24%** | **0.2 (31%)** | 0.1: 17% · 0.2: 31% · 0.3: 28% · 0.4: 13% | +0.24% |
+| NSA index (TIPS) | **334.99** (−0.31% m/m) | 90% range 334.30–335.67* | Nov: 336.040 | n/a |
 
-<sub>*Bands are normal with a robust real-time scale. Historically they are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands only 85%. Read the 90% range as roughly an 85% range.</sub>
+<sub>*Probabilities and ranges come from a Student-t fitted on the last 60 real-time errors. Out of sample, its headline 90% bands covered 89% of outcomes.</sub>
 
 - **Gasoline −23bp of headline.** EIA retail regular averaged $3.82 in November and $3.41 so far in December (rest of month held at the last print). That is −11% month on month, and the EIA-to-CPI gasoline regression has R² = 0.99. Shelter adds +9bp, food +4bp.
 - **Core** is a real-time mix of the bottom-up build (+0.22) and an AR(1) (+0.25). Over 2015–2026 our core only *ties* AR(1); see the track record below.
@@ -38,7 +38,7 @@
 
 ### What would make me wrong
 1. **Gasoline rebounds** in the second half of December. Every +10c on December's average pump price adds about +0.1 to the headline nowcast.
-2. **Core prints 0.4+** (15% probability): a used-car or auto-insurance surprise. Used vehicles are the largest source of our core error, and there is no free Manheim data.
+2. **Core prints 0.4+** (17% probability): a used-car or auto-insurance surprise. Used vehicles are the largest source of our core error, and there is no free Manheim data.
 3. **Seasonal factors are revised with the January CPI release** (February). The SA history and our projected factors move; the NSA index TIPS settle on does not.
 4. **The Jan-31/Jan-33 residual is mark noise.** The spread has a 1.3-day half-life in daily FedInvest marks, and 4.2bp is its 67-day high. Verify on dealer runs before trading.
 5. **Net CPI exposure.** The pair is net short $7.7mm of index-linked value, so a +0.1% NSA surprise costs about $8k. If you want only the pure RV, hedge with a December or January CPI fixing swap.

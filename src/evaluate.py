@@ -244,29 +244,124 @@ def add_cleveland(t):
 # ---------------------------------------------------------------------------
 
 def rolling_sigma(err):
-    """Real-time error scale from the previous SIGMA_WINDOW errors (needs SIGMA_MIN).
+    """Real-time robust error scale from the previous SIGMA_WINDOW errors (needs SIGMA_MIN).
 
-    Robust: 1.4826 * median absolute error, which equals the standard deviation
-    for normal errors but is not blown up by a few 2020-2022 outliers. RMS-based
-    sigmas gave bands that were too wide (68% bands covering ~80%). The same
-    rule is applied to every model so the Brier comparison is fair.
+    1.4826 * median absolute error, which equals the standard deviation for
+    normal errors but is not blown up by a few 2020-2022 outliers. Kept as a
+    summary column; the bands themselves come from error_dist (BAND_METHOD).
     """
     e = pd.Series(err)
     s = 1.4826 * e.abs().shift(1).rolling(SIGMA_WINDOW, min_periods=SIGMA_MIN).median()
     return s.values
 
 
-def bucket_probs(mu, sigma, buckets=BUCKETS):
-    """P(printed m/m == b) for each 0.1 bucket, under N(mu, sigma). Tails go to the ends."""
+# ---------------------------------------------------------------------------
+# Error distributions for the probability bands
+# ---------------------------------------------------------------------------
+# Every band is a distribution of the surprise (actual - nowcast), fitted only on
+# the previous SIGMA_WINDOW real-time errors. Three methods were compared out of
+# sample (outputs/nowcast_band_comparison.csv, DECISIONS #23):
+#   normal_robust  N(0, 1.4826 * median |error|), the original method
+#   student_t      Student-t with location 0, df and scale by maximum likelihood
+#   empirical      the past errors themselves, smoothed with a Gaussian kernel
+#                  (Silverman bandwidth) so no bucket gets exactly zero
+BAND_METHODS = ("normal_robust", "student_t", "empirical")
+BAND_METHOD = "student_t"  # chosen by the rule in DECISIONS #23
+COVERAGE_LEVELS = (0.50, 0.68, 0.80, 0.90, 0.95)
+
+
+class ErrorDist:
+    """Distribution of surprises (actual - nowcast) with cdf and ppf."""
+
+    def __init__(self, surprises, method=None):
+        method = method or BAND_METHOD
+        e = np.asarray(pd.Series(surprises).dropna(), dtype=float)
+        self.method, self.n = method, len(e)
+        if method == "normal_robust":
+            self._d = stats.norm(0.0, 1.4826 * np.median(np.abs(e)))
+        elif method == "student_t":
+            df, _, scale = stats.t.fit(e, floc=0.0)
+            if df < 2.5:
+                df, _, scale = stats.t.fit(e, f0=2.5, floc=0.0)
+            self._d = stats.t(min(df, 200.0), 0.0, scale)
+        elif method == "empirical":
+            sd = min(e.std(ddof=1), stats.iqr(e) / 1.349)
+            self._e, self._h = e, 0.9 * sd * len(e) ** -0.2
+            grid = np.linspace(e.min() - 8 * self._h, e.max() + 8 * self._h, 4001)
+            self._grid, self._gcdf = grid, self.cdf(grid)
+        else:
+            raise ValueError(method)
+
+    def cdf(self, x):
+        x = np.asarray(x, dtype=float)
+        if self.method != "empirical":
+            return self._d.cdf(x)
+        return stats.norm.cdf((x[..., None] - self._e) / self._h).mean(axis=-1)
+
+    def ppf(self, q):
+        if self.method != "empirical":
+            return self._d.ppf(q)
+        return np.interp(q, self._gcdf, self._grid)
+
+    def interval(self, level):
+        return self.ppf((1 - level) / 2), self.ppf((1 + level) / 2)
+
+    def sample(self, n, rng):
+        return self.ppf(rng.uniform(1e-6, 1 - 1e-6, n))
+
+
+def rolling_dists(err, method=None):
+    """For each row, an ErrorDist fitted on the previous SIGMA_WINDOW rows' errors
+    (at least SIGMA_MIN non-missing), or None. err = nowcast - actual."""
+    e = -pd.Series(err).reset_index(drop=True)  # surprise = actual - nowcast
+    out = []
+    for i in range(len(e)):
+        past = e.iloc[max(0, i - SIGMA_WINDOW):i].dropna()
+        out.append(ErrorDist(past, method) if len(past) >= SIGMA_MIN else None)
+    return out
+
+
+def bucket_probs(mu, dist, buckets=BUCKETS):
+    """P(printed m/m == b) for each 0.1 bucket, given the nowcast mu and a surprise
+    distribution (an ErrorDist, or a number = normal sigma). Tails go to the ends."""
+    if not isinstance(dist, ErrorDist):
+        dist = _NormalSigma(dist)
     edges = np.concatenate([[-np.inf], buckets[1:] - 0.05, [np.inf]])
-    cdf = stats.norm.cdf((edges - mu) / sigma)
-    return np.diff(cdf)
+    return np.diff(dist.cdf(edges - mu))
 
 
-def brier(mu, sigma, actual_print):
-    p = bucket_probs(mu, sigma)
+class _NormalSigma:
+    def __init__(self, sigma):
+        self.sigma = sigma
+
+    def cdf(self, x):
+        return stats.norm.cdf(np.asarray(x) / self.sigma)
+
+
+def brier(mu, dist, actual_print):
+    p = bucket_probs(mu, dist)
     o = (np.abs(BUCKETS - np.clip(actual_print, BUCKETS[0], BUCKETS[-1])) < 1e-9).astype(float)
     return np.sum((p - o) ** 2)
+
+
+def prob_scores(mu, dists, actual, actual_print):
+    """Brier, log score of the printed bucket, probability of the printed bucket
+    and central-interval coverage, averaged over rows."""
+    briers, logs, phit = [], [], []
+    cover = {lvl: [] for lvl in COVERAGE_LEVELS}
+    for m, d, a, ap in zip(mu, dists, actual, actual_print):
+        p = bucket_probs(m, d)
+        k = np.argmin(np.abs(BUCKETS - np.clip(ap, BUCKETS[0], BUCKETS[-1])))
+        briers.append(brier(m, d, ap))
+        phit.append(p[k])
+        logs.append(np.log(max(p[k], 1e-6)))
+        for lvl in COVERAGE_LEVELS:
+            lo, hi = d.interval(lvl)
+            cover[lvl].append(m + lo <= a <= m + hi)
+    out = {"brier": np.mean(briers), "log_score": np.mean(logs), "p_printed_bucket": np.mean(phit)}
+    out.update({f"cov{int(round(lvl * 100))}": np.mean(cover[lvl]) for lvl in COVERAGE_LEVELS})
+    out["coverage_gap"] = np.mean([abs(out[f"cov{int(round(l * 100))}"] - l) for l in COVERAGE_LEVELS])
+    return out
 
 
 def dm_test(e1, e2, h=1):
@@ -283,19 +378,21 @@ def dm_test(e1, e2, h=1):
     return hln, p, n
 
 
-def score(t, eval_start=EVAL_START):
+def score(t, eval_start=EVAL_START, method=None):
     """Point and probabilistic metrics for each model, headline and core."""
     t = t.sort_values("target").reset_index(drop=True)
     t["print_head"] = t["act_head"].map(print_round)
     t["print_core"] = t["act_core"].map(print_round)
     models = {"nowcast": "nc", "cleveland": "cf", "random_walk": "rw", "ar1": "ar"}
+    dists = {}
     for series in ("head", "core"):
         for name, pfx in models.items():
             col = f"{pfx}_{series}"
             err = t[col] - t[f"act_{series}"]
             t[f"err_{col}"] = err
             t[f"sig_{col}"] = rolling_sigma(err.where(t[col].notna()))
-    # NSA level sigma (index points)
+            dists[col] = pd.Series(rolling_dists(err.where(t[col].notna()), method), index=t.index)
+    # NSA level error (index points)
     t["err_nsa_level"] = t["nc_nsa_level"] - t["act_nsa_level"]
     t["sig_nsa_level"] = rolling_sigma(t["err_nsa_level"])
 
@@ -306,24 +403,24 @@ def score(t, eval_start=EVAL_START):
         for name, pfx in models.items():
             col = f"{pfx}_{series}"
             e = common[f"err_{col}"]
-            briers = [brier(m, s, a) for m, s, a in zip(common[col], common[f"sig_{col}"], common[f"print_{series}"])]
-            z = (common[f"print_{series}"] - common[col]) / common[f"sig_{col}"]
-            cov68 = np.mean(np.abs(common[f"act_{series}"] - common[col]) <= common[f"sig_{col}"])
-            cov90 = np.mean(np.abs(common[f"act_{series}"] - common[col]) <= 1.645 * common[f"sig_{col}"])
-            cov50 = np.mean(np.abs(common[f"act_{series}"] - common[col]) <= 0.674 * common[f"sig_{col}"])
-            # probability assigned to the bucket that actually printed
-            p_hit = np.mean([bucket_probs(m, s)[np.argmin(np.abs(BUCKETS - a))]
-                             for m, s, a in zip(common[col], common[f"sig_{col}"], common[f"print_{series}"])])
+            ps = prob_scores(common[col], dists[col].loc[common.index], common[f"act_{series}"], common[f"print_{series}"])
             dm = dm_test(common["err_nc_" + series], e) if pfx != "nc" else (np.nan, np.nan, len(e))
             rows.append({
                 "series": "headline" if series == "head" else "core", "model": name, "n": len(e),
                 "rmse": np.sqrt(np.mean(e ** 2)), "mae": np.mean(np.abs(e)), "bias": e.mean(),
                 "rounded_hit": np.mean(common[col].map(print_round) == common[f"print_{series}"]),
-                "brier": np.mean(briers), "p_printed_bucket": p_hit,
-                "cov50": cov50, "cov68": cov68, "cov90": cov90,
-                "dm_vs_nowcast": dm[0], "dm_p": dm[1],
+                **ps, "dm_vs_nowcast": dm[0], "dm_p": dm[1],
             })
     return t, pd.DataFrame(rows)
+
+
+def band_comparison(t, eval_start=EVAL_START):
+    """Score every band method out of sample (same months, same point nowcasts)."""
+    rows = []
+    for m in BAND_METHODS:
+        _, summ = score(t, eval_start, method=m)
+        rows.append(summ.assign(band_method=m))
+    return pd.concat(rows, ignore_index=True)
 
 
 def regime_table(t):
@@ -375,6 +472,7 @@ def run(refresh=False):
     t.to_csv(DATA_PROCESSED / "nowcast_backtest_full.csv", index=False)
     t[[c for c in t.columns if "cf_" not in c]].to_csv(OUTPUTS / "nowcast_backtest.csv", index=False)
     summary.to_csv(OUTPUTS / "nowcast_eval_summary.csv", index=False)
+    band_comparison(t).to_csv(OUTPUTS / "nowcast_band_comparison.csv", index=False)
     regime_table(t).to_csv(OUTPUTS / "nowcast_eval_by_regime.csv")
     nsa_table(t).to_csv(OUTPUTS / "nowcast_eval_nsa.csv", index=False)
     return t, summary

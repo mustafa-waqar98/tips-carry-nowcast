@@ -276,8 +276,8 @@ Q3. A complex model is used for a component only when:
     Brier score  = sum over 0.1 buckets of (forecast probability - 1 if it happened else 0)^2
     DM test      = is the average difference in squared errors significantly different from zero?
 
-**Probabilities.** Normal, centred on the nowcast; scale = 1.4826 × median absolute past error (robust).
-**Pitfall.** Choosing anything (models, scales) by looking at the whole sample is in-sample cheating. Selection here is rolling; the one full-sample choice (robust scale) is disclosed in DECISIONS.md.
+**Probabilities.** A Student-t centred on the nowcast, fitted on the last 60 real-time errors only. The t has fatter tails than a normal, which matches how CPI surprises actually behave: with the normal, 90% bands caught only 85% of prints; with the t they catch 89%.
+**Pitfall.** Choosing anything (models, scales) by looking at the whole sample is in-sample cheating. Selection here is rolling; the full-sample choices (the band method, the weight window) are disclosed in DECISIONS.md.
 
 **Summary:** headline beats Cleveland (0.141 vs 0.157pp RMSE, marginally significant and not robust to dropping one month), core ties AR(1).
 

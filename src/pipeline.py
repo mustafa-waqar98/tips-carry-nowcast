@@ -54,7 +54,9 @@ def live_nowcast(as_of=None):
         "next_month": live["target2"].strftime("%Y-%m"), "head2_sa_mm": live["head2_sa_mm"],
         "core2_sa_mm": live["core2_sa_mm"], "nsa_level2": live["nsa_level2"], "nsa2_mm": live["nsa2_mm"],
         "sigma_nsa_level2": live["sigma_nsa_level2"],
+        "band_method": live["band_method"],
         "nsa_level_quantiles": {str(k): v for k, v in live["nsa_level_quantiles"].items()},
+        "nsa_level2_quantiles": {str(k): v for k, v in live["nsa_level2_quantiles"].items()},
         "models": live["models"], "core_rule": live["core_rule"],
         "core_bottom_up": live["core_bottom_up"], "core_ar1": live["core_ar1"],
     }

@@ -80,8 +80,9 @@ def chart_ref_cpi(live, meta):
     path[T] = live["nsa_level"]
     path[T2] = live["nsa_level2"]
     lo, hi = path.copy(), path.copy()
-    lo[T], hi[T] = live["nsa_level"] - 1.645 * live["sigma_nsa_level"], live["nsa_level"] + 1.645 * live["sigma_nsa_level"]
-    lo[T2], hi[T2] = live["nsa_level2"] - 1.645 * live["sigma_nsa_level2"], live["nsa_level2"] + 1.645 * live["sigma_nsa_level2"]
+    q1, q2 = live["nsa_level_quantiles"], live["nsa_level2_quantiles"]
+    lo[T], hi[T] = q1["5"], q1["95"]
+    lo[T2], hi[T2] = q2["5"], q2["95"]
     settle = pd.Timestamp(meta["settle"])
     days = pd.date_range(settle - relativedelta(months=3), pd.Timestamp(T2.year, T2.month, 1) + relativedelta(months=3) - pd.Timedelta(days=1))
     known_end = T + relativedelta(months=2) - pd.Timedelta(days=1)  # last date that only needs published CPI

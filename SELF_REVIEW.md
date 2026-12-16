@@ -28,7 +28,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 
   Residual risks:
   - Zillow and EIA data have no vintages (Zillow used only at 6+ month lags).
-  - The weight-estimation window and the robust error scale were chosen after looking at results (disclosed in DECISIONS.md).
+  - The weight-estimation window and the band method (Student-t, picked from three by a rule fixed in advance) were chosen after looking at results (disclosed in DECISIONS.md).
 - **"Weights?"** Recovered from index arithmetic because bls.gov blocks scripts. **Now checked** against the BLS December 2025 table (RESULTS section 7): mean absolute error 0.34pp, with misses in new vehicles (+1.1pp), medical services (−0.5) and airfares (−0.3) where FRED lacks sibling indices. The effect on headline is negligible.
 - **"Release timing?"** Each nowcast is as of the day *before* release. Indicators dated that day (e.g. a Monday EIA print) are assumed known by the close; EIA publishes Monday afternoon, so that is fine.
 
