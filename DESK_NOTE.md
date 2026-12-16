@@ -1,0 +1,48 @@
+# US Inflation | December CPI preview and TIPS carry
+
+**15 December 2026 · December CPI out Wed 13 Jan 2027, 8:30 ET** · prices: FedInvest close 14 Dec, settle 15 Dec · model output, not investment advice
+
+### Call: headline flat, core 0.2. Gasoline does the work, and TIPS carry is negative almost everywhere through mid-March
+
+| December CPI | Nowcast | Most likely print | Distribution of the rounded print | Cleveland Fed |
+|---|---|---|---|---|
+| Headline SA m/m | **+0.00%** | **0.0 (33%)** | −0.2: 8% · −0.1: 23% · 0.0: 33% · 0.1: 24% · 0.2: 9% | +0.05% |
+| Core SA m/m | **+0.24%** | **0.2 (33%)** | 0.1: 17% · 0.2: 33% · 0.3: 30% · 0.4: 13% | +0.24% |
+| NSA index (TIPS) | **334.98** (−0.32% m/m) | 90% range 334.40–335.56 | Nov: 336.040 | n/a |
+
+- **Gasoline −23bp of headline.** EIA retail regular averaged $3.82 in November and $3.41 so far in December (rest of month held at the last print). That is −11% month on month, and the EIA-to-CPI gasoline regression has R² = 0.99. Shelter adds +9bp, food +4bp.
+- **Core** is a real-time mix of the bottom-up build (+0.22) and an AR(1) (+0.25). Over 2015–2026 our core only *ties* AR(1); see the track record below.
+- **January (CPI out 11 Feb):** NSA +0.39% (the usual January seasonal jump), headline SA ≈ +0.19% with gasoline flat at $3.39.
+
+### What it means for TIPS carry
+- **The reference CPI falls 0.48% from 15 Dec to 15 Mar.** Because of the 3-month lag, the accrual moves from the September/October fixings to the weak December/January ones, *and* gasoline is falling.
+- **1-month carry (to 15 Jan) is locked and negative for every TIPS.** It depends only on the published October and November prints (November NSA −0.44%). The 10y (2.375% Jul-36) carries **−2.7bp**, against +0.6bp on a flat-breakeven screen.
+- **3-month carry (to 15 Mar) is negative for all 50 TIPS on our nowcast and positive for all 50 on a flat breakeven.** On the 10y:
+  - total −10.0bp (flat breakeven +1.8bp);
+  - seasonality alone −8.1bp;
+  - below-breakeven inflation −3.7bp;
+  - SOFR financing −12.3bp, offset by +8.0bp of real carry.
+- **Front-end TIPS are hit hardest.** The 0.375% Jul-27 carries −132bp over 3 months, versus +17bp on a flat breakeven: one quarter of seasonal drag spread over a tiny DV01. Short breakevens will look cheap into February for calendar reasons alone. Do not mistake that for value.
+
+### Relative value: buy 1.125% Jan-33 / sell 0.125% Jan-31 TIPS, real-DV01 neutral
+- **Why.** Both bonds are Jan-15 maturities, so they fix on the same CPI months; the seasonal distortion cancels and what is left is pricing.
+- **Rich/cheap.** The residuals are on breakevens that are 3-month forward, seasonally adjusted and floor-stripped: Jan-31 is **+3.0bp rich** and Jan-33 **−0.9bp cheap**.
+- **Entry spread 4.2bp** (Jan-31 residual minus Jan-33 residual) vs a 67-day mean of 1.4bp and std of 0.85bp (≈ +3.3σ).
+- **Size per $10k/bp.** Buy $16.7mm face Jan-33, sell $21.3mm face Jan-31 (hedge ratio 1.28).
+- **Target and stop.** Target 1.4bp, i.e. +$28k. Stop at 6.0bp, i.e. −$18k.
+- **Carry.** +$65k over 3 months, *but $52k of that is seasonal*: you are net short $7.7mm of inflation-linked market value, which benefits from the falling reference CPI. Ex-seasonal carry is +$13k over 3 months and −$2k over 1 month. Treat the seasonal part as compensation for the CPI exposure, not as value.
+- **Costs.** FedInvest buy/sell indications imply about 1.9bp ($19k) round trip, so the edge is about $9k plus ex-seasonal carry. This is a small trade.
+
+### What would make me wrong
+1. **Gasoline rebounds** in the second half of December. Every +10c on December's average pump price adds about +0.1 to the headline nowcast.
+2. **Core prints 0.4+** (15% probability): a used-car or auto-insurance surprise. Used vehicles are the largest source of our core error, and there is no free Manheim data.
+3. **Seasonal factors are revised with the January CPI release** (February). The SA history and our projected factors move; the NSA index TIPS settle on does not.
+4. **The Jan-31/Jan-33 residual is mark noise.** The spread has a 1.3-day half-life in daily FedInvest marks, and 4.2bp is its 67-day high. Verify on dealer runs before trading.
+5. **Net CPI exposure.** The pair is net short $7.7mm of index-linked value, so a +0.1% NSA surprise costs about $8k. If you want only the pure RV, hedge with a December or January CPI fixing swap.
+
+<sub>Track record, Oct 2015–Nov 2026, real time (ALFRED vintages, nowcast made the day before release):
+- **Headline RMSE 0.145pp** vs Cleveland Fed 0.157pp (DM p=0.14); since 2023, 0.097pp vs 0.123pp.
+- **Rounded-print hit rate** 38% vs 32%.
+- **Core RMSE 0.150pp**, tying AR(1) at 0.150pp and ahead of Cleveland Fed at 0.164pp (not significant).
+
+Full method, data and caveats are in README and RESULTS.</sub>
