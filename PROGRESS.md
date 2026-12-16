@@ -13,7 +13,10 @@
 - M6: RV backtest on 487 FedInvest days (loses after costs, reported), RESULTS, RESUME, look-ahead experiment, SELF_REVIEW.
 - Clean-clone rerun: fresh `git clone` + `python run_all.py` found one bug (TIPS universe not saved by the pipeline), fixed, rerun exits 0 and reproduces the eval metrics to 4 decimals.
 
+- M7 (15 Dec): weights checked against BLS; final-period yield convention fixed; seasonal carry strategy backtest 2015–2026 (`python -m src.seasonal_strategy`, about 5 minutes with cached prices). Result: loses after costs even with perfect foresight; the market prices the seasonal path; the nowcast projects accrual 60% better than naive but the P&L gain is not significant. Dashboard section 6.
+
 ## Next (ideas, not started)
+- Nowcast vs market-implied CPI fixings (fixing swaps or adjacent TIPS) as the signal instead of constant-yield carry.
 - Check estimated weights against the BLS relative importance table (manual download).
 - Used-car leading data; dealer prices for RV; CPI fixing swaps in data/manual/.
 - RV backtest: `python -m src.backtest_rv` (about 15 minutes; needs the long FedInvest cache).

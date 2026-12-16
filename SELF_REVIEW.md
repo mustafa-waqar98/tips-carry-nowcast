@@ -12,10 +12,10 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 | FedInvest prices are real clean prices | Verified by the data subagent against 8 reopening auctions (implied yields within 0–4bp of the auction stop when read as real) |
 | Accrued: actual/actual on real par, times index ratio | Correct |
 | Deflation floor on final principal only, not coupons | Correct |
-| Yield convention: street semiannual, compounding even in the final period | **Simplification.** Street convention uses simple yield in the last coupon period. Affects only bonds under 6 months, which are excluded from RV. |
+| Yield convention: street semiannual, simple yield in the final coupon period | **Fixed** (15 Dec): the final period now uses simple interest; this matters for the front-end seasonal strategy. |
 | Settlement T+1 | Uses the US federal holiday calendar, not the SIFMA calendar. Differs only on a few days (e.g. Good Friday, usually a SIFMA bond-market close but not a federal holiday). |
 | Repo at SOFR | **Approximation.** TIPS often trade special or through GC; no term repo used. Carry at a single overnight rate. |
-| Breakeven vs Treasury par curve at matched maturity | Standard for screens, but desks often quote vs the matched nominal CUSIP or ZC swaps. Different numbers, especially at 20y and around nominal on-the-runs. |
+| Breakeven vs Treasury par curve at matched maturity | Standard for screens, but desks often quote vs the matched nominal CUSIP or ZC swaps. The seasonal strategy now uses matched nominal CUSIPs; the RV curve still uses the par curve. |
 
 ## The nowcast
 
@@ -29,7 +29,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
   Residual risks:
   - Zillow and EIA data have no vintages (Zillow used only at 6+ month lags).
   - The weight-estimation window and the robust error scale were chosen after looking at results (disclosed in DECISIONS.md).
-- **"Weights?"** Recovered from index arithmetic because bls.gov blocks scripts. They are plausible but I cannot verify them against the published relative importance table here. **A desk would want them checked against the BLS December table.**
+- **"Weights?"** Recovered from index arithmetic because bls.gov blocks scripts. **Now checked** against the BLS December 2025 table (RESULTS section 6): mean absolute error 0.34pp, with misses in new vehicles (+1.1pp), medical services (−0.5) and airfares (−0.3) where FRED lacks sibling indices. The effect on headline is negligible.
 - **"Release timing?"** Each nowcast is as of the day *before* release. Indicators dated that day (e.g. a Monday EIA print) are assumed known by the close; EIA publishes Monday afternoon, so that is fine.
 
 ## Carry
@@ -51,9 +51,20 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 - **The clean-clone rerun found a real bug.** The pipeline relied on a file only the data subagent's script had written. Fixed. The rerun from a fresh clone reproduced the eval metrics to 4 decimals; small differences come from FRED indicator data updated during the day.
 - **CI.** CI runs the TIPS math and carry tests. Data-dependent tests (Treasury index ratios, look-ahead) skip in CI because raw data are not committed. Run `pytest` locally after `run_all.py` to execute them.
 
+## Follow-up (15 Dec, later)
+
+Top two weaknesses, each given 30 minutes:
+1. **FedInvest marks are not a market.** Not fixable without dealer or BVAL data. Mitigated in the new strategy with cost floors (1/32 TIPS, 1/128 nominal) on top of the FedInvest spreads.
+2. **Unverified weights.** Checked against BLS (see above). The residual errors are documented, not fixed: the missing FRED series would be needed.
+
+Also fixed along the way:
+- the final-period yield convention;
+- survivorship (the new strategy uses every TIPS ever issued);
+- matched-CUSIP breakevens in the strategy.
+
 ## What I would do next
 
-1. Get BLS relative importance (manually) and check the estimated weights.
+1. Compare the nowcast with market-implied CPI fixings: the seasonal strategy shows that constant-yield carry is already priced.
 2. Add used-car auction prices if any source is available; it is the main core error.
 3. Replace FedInvest marks with dealer bid/ask or Bloomberg BVAL, and rerun the RV backtest.
 4. Add CPI fixing swaps in `data/manual/` to compare the NSA nowcast with market-implied fixings, and quote breakevens vs ZC swaps as well.

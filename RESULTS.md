@@ -103,9 +103,76 @@ A negative DM statistic means the nowcast had the smaller squared errors.
   - Prices are FedInvest indications, not dealer quotes.
   - Parameters were set before running, not tuned.
 
+## 5b. Seasonal carry strategy in front-end breakevens (`src/seasonal_strategy.py`)
+
+**Question.** Can you trade the seasonal accrual in front-end TIPS? And does our NSA nowcast add value over a naive accrual (last year's same-month NSA change)?
+
+**Setup**
+- **Entries.** The FedInvest close on the day before each CPI release, Oct 2015 to Nov 2026: 123 entry months. Holds of 1, 2 and 3 months, each exiting the day before a later release.
+- **Positions.** The front 3 TIPS, taken from every TIPS ever issued (no survivorship bias). Each is paired with the closest-maturity nominal note maturing on the 15th, real-DV01 neutral: 369 pairs at the 1-month hold.
+- **Signal.** Projected carry at constant yields, financed at SOFR (fed funds before April 2018). Trade when |carry| exceeds round-trip bid/ask plus repo bid/offer; long breakeven if positive, short if negative.
+- **Costs at 1x.**
+  - Bid/ask: half of max(FedInvest buy/sell spread, a floor) on each leg on entry and exit. Floors are 1/32 for TIPS and 1/128 for nominals.
+  - Repo bid/offer: 10bp a year on both legs.
+  - The 2x stress doubles both.
+- **Variants.** The only difference between them is the month-T CPI used in the projection: our real-time nowcast, the naive same-month change, or the actual print (perfect foresight, an upper bound). Later months use the naive change in all three.
+
+**Results, 1x costs** (`outputs/seasonal_carry_summary.csv`; per pair trade, bp of breakeven; t-stat is Newey-West on monthly P&L)
+
+| Accrual | Hold | Trades | Net hit | Gross | Cost | Net | t |
+|---|---|---|---|---|---|---|---|
+| Nowcast | 1m | 282 | 40% | −3.1 | 14.9 | **−18.0** | −3.2 |
+| Naive | 1m | 291 | 37% | −5.3 | 14.5 | −19.9 | −3.8 |
+| Perfect foresight | 1m | 265 | 43% | +5.0 | 14.8 | −9.8 | −1.7 |
+| Nowcast | 3m | 316 | 45% | +11.7 | 17.0 | **−5.3** | −0.6 |
+| Naive | 3m | 307 | 43% | +2.2 | 17.0 | −14.8 | −1.4 |
+| Perfect foresight | 3m | 312 | 46% | +14.1 | 16.8 | −2.7 | −0.3 |
+
+The 2-month hold falls in between (nowcast −14.9, naive −16.8). At 2x costs every variant loses 13 to 36bp per trade.
+
+**Findings**
+
+1. **The strategy does not work after costs, even with perfect knowledge of the next CPI print.**
+   - Round-trip costs on front-end pairs are about 15–17bp of breakeven, because DV01s are tiny.
+   - Gross edges are 5–14bp at best.
+2. **The market already prices the seasonal accrual.**
+   - Regressing the mark-to-market P&L on the carry actually accrued gives a slope of **−1.0 in all 9 hold × bond cells** (−0.95 to −1.13). The correlation between realised P&L and carry is about zero (−0.12 to +0.03).
+   - Front-end real yields embed the known seasonal path. As the bond rolls through it, the breakeven gives the carry back one for one.
+   - "Carry at constant yields" is therefore the wrong yardstick for front-end TIPS. The right comparison is the nowcast against the market-implied CPI fixing (from CPI fixing swaps, or from adjacent TIPS). That is the natural next step, and `data/manual/cpi_fixings.csv` is ready for it.
+3. **The nowcast does project accrual much better than the naive rule** (`outputs/seasonal_carry_accuracy.csv`).
+   - Carry projection RMSE: 14.4bp vs 36.0bp at 1 month (−60%); 27.4 vs 76.0 at 2 months; 23.3 vs 58.1 at 3 months.
+   - Sign agrees with the perfect-foresight carry 93% vs 83% of the time at 1 month.
+4. **That accuracy is worth little in this trade.**
+   - Nowcast minus naive, paired monthly net P&L: +5.7bp per month at 1m (t=0.54), +7.2 at 2m (t=0.35), +23.7 at 3m (t=1.54).
+   - The difference is positive at every horizon and both cost levels, but never significant.
+
+**Caveats**
+- Marks are FedInvest end-of-day indications.
+- Cost floors are assumptions; real dealer spreads on very short TIPS can be wider.
+- Short-breakeven trades assume the TIPS can be borrowed at general collateral.
+- Long breakeven was the more common side (66–76% of trades), and 2021–22 was a large positive inflation surprise.
+
 ## 6. Failures and limitations
 
-- **Weights are estimated, not published.** bls.gov blocks scripts. Exact-partition estimates are stable and plausible but cannot be checked against the BLS tables from here.
+- **Weights are estimated, not published, and now checked against BLS.** One manual read of the BLS December 2025 relative importance table (https://www.bls.gov/cpi/tables/relative-importance/2025.htm) was compared with our estimates for December 2025. It was not used as a model input.
+
+  | | BLS | Ours |
+  |---|---|---|
+  | Food | 13.70 | 14.03 |
+  | Gasoline | 2.90 | 2.97 |
+  | Shelter | 35.62 | 35.93 |
+  | OER | 26.20 | 26.26 |
+  | Rent | 7.84 | 8.15 |
+  | Used vehicles | 2.76 | 2.68 |
+  | Core | 79.92 | 79.29 |
+  | Core goods | 19.18 | 19.11 |
+
+  Mean absolute error is 0.34pp over 14 items. The misses are:
+  - new vehicles 4.95 vs 3.84;
+  - medical services 6.46 vs 6.94;
+  - airfares 0.56 vs 0.88.
+
+  These come from partitions whose missing children (leased cars, car rental, motor vehicle insurance, other public transport) are not on FRED. Removing the intercept did not help (MAE 0.37). The effect on the headline nowcast is about 0.003pp a month.
 - **No motor vehicle insurance index on FRED.** It sits inside "transportation services ex airfares".
 - **No free used-car leading data** (Manheim), which leaves the biggest core error source unmodelled.
 - **Market rents and EIA data have no vintages.** Rents are used only with a 6+ month lag.

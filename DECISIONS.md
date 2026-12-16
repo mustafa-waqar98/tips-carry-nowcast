@@ -30,3 +30,13 @@ Ambiguities resolved without asking, with the reason for each choice.
 
     The universe is bonds outstanding today (a survivorship bias, documented). The strategy lost after costs, and that result is reported as is.
 17. **Look-ahead experiment.** Deliberately fed revised SA history and scored against the same first prints; it did worse (0.153 vs 0.145). Reported in RESULTS section 2 and `outputs/lookahead_experiment.csv`.
+18. **Weights check against BLS.** The BLS December 2025 relative importance table was read once, through an ordinary page fetch, and used only as a check (RESULTS section 6), not as a model input; no BLS numbers were typed into data files. Attempted fix (no intercept for the non-exact partitions) was worse, so the estimator is unchanged.
+19. **Seasonal carry strategy design.** Decided before running and not tuned afterwards:
+    - entries the day before each CPI release;
+    - the front 3 TIPS, each paired with the closest-maturity nominal maturing on the 15th (within 92 days);
+    - signal = constant-yield carry vs round-trip bid/ask plus repo bid/offer;
+    - cost floors of 1/32 (TIPS) and 1/128 (nominal), plus 10bp a year repo bid/offer, with a 2x stress;
+    - fed funds stands in for SOFR before April 2018.
+
+    In the nowcast variant only month T uses the nowcast; months T+1 and T+2 use the naive rule in every variant. Our backtest only stores one-step nowcasts, and this keeps the nowcast-vs-naive comparison clean.
+20. **Final coupon period yield.** Switched to the street simple-interest convention, because the strategy prices bonds in their last coupon period.

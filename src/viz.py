@@ -351,6 +351,68 @@ table.t td:first-child,table.t th:first-child,table.t td:nth-child(2),table.t th
 """ % (FONT, TEXT, TEXT2, TEXT2, TEXT2, TEXT2, TEXT2)
 
 
+# ---------------------------------------------------------------------------
+# 6. Seasonal carry strategy backtest
+# ---------------------------------------------------------------------------
+
+def chart_seasonal_strategy(summ):
+    s = summ[summ["cost_mult"] == 1.0]
+    names = {"nowcast": "Nowcast accrual", "naive": "Naive accrual (last year's same month)", "oracle": "Perfect CPI foresight"}
+    colors = {"nowcast": BLUE, "naive": LIGHTGREY, "oracle": TEXT2}
+    fig = go.Figure()
+    for v in ("naive", "nowcast", "oracle"):
+        r = s[s["variant"] == v]
+        fig.add_trace(go.Bar(x=[f"{h}-month hold" for h in r["horizon_m"]], y=r["mean_net_bp"], name=names[v],
+                             marker=dict(color=colors[v], line=dict(color="white", width=2)),
+                             text=[f"{x:+.1f}" for x in r["mean_net_bp"]], textposition="outside",
+                             hovertemplate="%{y:+.1f}bp per trade<extra>" + names[v] + "</extra>"))
+    best = s[s["variant"] == "oracle"]["mean_net_bp"].max()
+    title = (f"Seasonal carry in front-end breakevens loses after costs, even with perfect CPI foresight "
+             f"(best case {best:+.1f}bp per trade); the nowcast loses less than the naive accrual")
+    return _layout(fig, title, "Mean net P&L per pair trade, bp of breakeven, 1x costs (bid/ask floors 1/32 TIPS, 1/128 nominal, "
+                   "repo bid/offer 10bp/yr). Entries the day before each CPI release, Oct 2015 to Nov 2026.",
+                   barmode="group", hovermode="closest", yaxis_title="bp per trade", height=440,
+                   margin=dict(l=60, r=30, t=140, b=50),
+                   yaxis=dict(range=[s["mean_net_bp"].min() * 1.25, 3]))
+
+
+def chart_carry_offset(pairs):
+    x = pairs[pairs["horizon"] == 1]
+    mtm = x["pnl"] - x["carry_oracle"]
+    slope = np.polyfit(x["carry_oracle"], mtm, 1)[0]
+    lim = float(np.nanpercentile(np.abs(np.r_[x["carry_oracle"], mtm]), 99))
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[-lim, lim], y=[lim, -lim], mode="lines", name="Full offset (slope -1)",
+                             line=dict(color=LIGHTGREY, width=2, dash="dash"), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x["carry_oracle"], y=mtm, mode="markers", name="Pair trade, 1-month hold",
+                             marker=dict(color=BLUE, size=8, opacity=0.6, line=dict(color="white", width=1)),
+                             customdata=np.c_[x["target"].astype(str).str[:7], x["tips_cusip"]],
+                             hovertemplate="%{customdata[0]} %{customdata[1]}<br>carry %{x:.1f}bp, breakeven move %{y:.1f}bp<extra></extra>"))
+    title = (f"The market already prices the seasonal accrual: breakeven moves give back the carry one for one "
+             f"(slope {slope:.2f}), so carry does not predict P&L")
+    return _layout(fig, title, "x: carry actually accrued at constant yields (actual CPI), bp. y: mark-to-market P&L from yield changes, bp. "
+                   "Front 3 TIPS vs matched nominal, every month since Oct 2015.",
+                   hovermode="closest", xaxis_title="Realised carry, bp", yaxis_title="Mark-to-market, bp",
+                   height=480, margin=dict(l=60, r=30, t=140, b=50),
+                   xaxis=dict(range=[-lim, lim]), yaxis=dict(range=[-lim, lim]))
+
+
+def seasonal_table(summ, diff):
+    s = summ[summ["cost_mult"] == 1.0]
+    names = {"nowcast": "Nowcast", "naive": "Naive", "oracle": "Perfect foresight"}
+    rows = "".join(f"<tr><td>{names[r['variant']]}</td><td>{r['horizon_m']}m</td><td>{r['trades']}</td><td>{r['hit_rate'] * 100:.0f}%</td>"
+                   f"<td>{r['mean_gross_bp']:+.1f}</td><td>{r['mean_cost_bp']:.1f}</td><td>{r['mean_net_bp']:+.1f}</td><td>{r['monthly_t_hac']:+.2f}</td></tr>"
+                   for _, r in s.iterrows())
+    d = diff[diff["cost_mult"] == 1.0]
+    dtxt = "; ".join(f"{int(r['horizon_m'])}m {r['mean_diff_bp_per_month']:+.1f}bp/month (t={r['t_hac']:.2f})" for _, r in d.iterrows())
+    return ("<table class='t'><thead><tr><th>Accrual</th><th>Hold</th><th>Trades</th><th>Hit (net)</th><th>Gross bp</th><th>Cost bp</th>"
+            "<th>Net bp</th><th>t (HAC, monthly)</th></tr></thead><tbody>" + rows + "</tbody></table>"
+            f"<p class='note'>Value of the nowcast over the naive accrual (paired monthly net P&L, nowcast minus naive): {dtxt}. "
+            "Positive but not significant. Rule: trade when |projected carry| exceeds round-trip bid/ask plus repo bid/offer; "
+            "long breakeven if positive, short if negative. Universe: every TIPS ever issued (no survivorship), each paired with the "
+            "closest-maturity nominal note. FedInvest end-of-day marks.</p>")
+
+
 def build_dashboard(path=None):
     import plotly
     live, meta, bt, summ, probs, comps, carry, rvt = load()
@@ -390,6 +452,15 @@ def build_dashboard(path=None):
     parts.append("<h2>5. Rich / cheap after removing carry and seasonal illusions</h2>")
     parts.append(f"<div class='card'>{_html(chart_rv(rvt))}</div>")
     parts.append(f"<div class='card'>{_html(chart_residuals(rvt))}</div>")
+    ss_path = OUTPUTS / "seasonal_carry_summary.csv"
+    if ss_path.exists():
+        ss = pd.read_csv(ss_path)
+        sd = pd.read_csv(OUTPUTS / "seasonal_carry_nowcast_value.csv")
+        sp = pd.read_csv(OUTPUTS / "seasonal_carry_pairs.csv")
+        parts.append("<h2>6. Can you trade the seasonal carry? Backtest 2015 to 2026</h2>")
+        parts.append(f"<div class='card'>{_html(chart_seasonal_strategy(ss))}</div>")
+        parts.append(f"<div class='card'>{_html(chart_carry_offset(sp))}</div>")
+        parts.append(f"<div class='card'>{seasonal_table(ss, sd)}</div>")
     parts.append("<p class='note'>Sources: BLS CPI via FRED/ALFRED (St. Louis Fed), TreasuryDirect (FedInvest prices, TIPS index ratios), "
                  "U.S. Treasury par yield curve, SOFR (FRED), Cleveland Fed inflation nowcasts, EIA fuel prices (FRED), Zillow ZORI, BLS PPI. "
                  "FedInvest prices are end-of-day indications, not executable quotes. Not investment advice.</p>")
