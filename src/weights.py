@@ -12,7 +12,9 @@ relative prices:  s_j(t) = theta_j * (C_j(t)/C_j(b)) / (P(t)/P(b)).
 When the listed children make up the WHOLE parent (an exact partition) the
 only noise in this identity is index rounding (3 decimals), so the shares are
 pinned down very precisely by least squares, even for smooth series such as
-rent and OER. We therefore walk down a tree of exact partitions that FRED
+rent and OER. The window is the last 48 months. A 13-month window (one BLS
+weight period) aggregated slightly more tightly but gave implausibly jumpy
+weights; backtest accuracy was the same either way (see DECISIONS.md). We therefore walk down a tree of exact partitions that FRED
 publishes in NSA form:
 
     All items   = food&bev + housing + apparel + transportation + medical
@@ -72,6 +74,8 @@ PARTITIONS = {
     "motor_fuel": (["gasoline"], True),
     "public_tr": (["airfares"], True),
 }
+WINDOW_EXACT = 48
+WINDOW_RESID = 48
 TOP3 = ["food", "energy", "core"]
 CORE2 = ["core_goods", "core_services"]
 
@@ -90,7 +94,10 @@ def fit_partition(lv, parent, children, has_residual, end, window=13):
     months = pd.date_range(end - relativedelta(months=window), end, freq="MS")
     P = lv[parent].reindex(months)
     C = lv[children].reindex(months)
-    b = months[0]
+    # Base month for relative prices: first month with every index present
+    # (October 2025 was never published, so it cannot be a base).
+    full = P.notna() & C.notna().all(axis=1)
+    b = full[full].index[0]
     rel = C.div(C.loc[b]).div(P / P[b], axis=0)
     X = (rel.shift(1) * (C / C.shift(1) - 1)).iloc[1:]
     y = (P / P.shift(1) - 1).iloc[1:]
@@ -121,12 +128,14 @@ def node_weights(end):
     diag = {}
     # Walk the exact partitions top-down (dict order is top-down).
     for parent, (kids, resid) in PARTITIONS.items():
-        sh, rmse = fit_partition(lv, parent, kids, resid, end)
+        # Exact partitions are pinned down by 13 months; partitions with a
+        # residual are noisier and need a longer window (48 months).
+        sh, rmse = fit_partition(lv, parent, kids, resid, end, window=WINDOW_RESID if resid else WINDOW_EXACT)
         diag[parent] = rmse
         for c, s in sh.items():
             w[c] = w[parent] * s
     for group, kids in (("all", TOP3), ("core", CORE2)):
-        sh, rmse = fit_partition(lv, group, kids, False, end)
+        sh, rmse = fit_partition(lv, group, kids, False, end, window=WINDOW_EXACT)
         diag[group + "_split"] = rmse
         for c, s in sh.items():
             w[c] = w[group] * s

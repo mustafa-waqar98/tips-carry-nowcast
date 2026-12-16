@@ -243,3 +243,32 @@ def fill_missing_cpi_for_tips(cpi_nsa):
         if prev in s.index and prev13 in s.index and pd.notna(s[prev]) and pd.notna(s[prev13]):
             s[m] = round(s[prev] * (s[prev] / s[prev13]) ** (1 / 12), 3)
     return s
+
+
+def cash_flows(settle, coupon, maturity):
+    """Remaining real cash flows per 100 par: list of (date, amount, periods from settle)."""
+    settle = pd.Timestamp(settle)
+    maturity = pd.Timestamp(maturity)
+    w, n = _cash_flow_times(settle, maturity)
+    prev, nxt = coupon_period(settle, maturity)
+    out = []
+    for k in range(n):
+        d = nxt + relativedelta(months=6 * k)
+        amt = 100 * coupon / 2 + (100.0 if k == n - 1 else 0.0)
+        out.append((d, amt, k + w))
+    return out
+
+
+def dirty_from_yield_scaled(real_yield, settle, coupon, maturity, scale):
+    """Like dirty_from_yield, but each cash flow is multiplied by scale(date).
+
+    Used for seasonal adjustment: scale(date) = seasonal factor of the
+    reference CPI on that date relative to today's.
+    """
+    v = 1 / (1 + real_yield / 2)
+    return sum(amt * scale(d) * v ** e for d, amt, e in cash_flows(settle, coupon, maturity))
+
+
+def yield_from_dirty_scaled(dirty, settle, coupon, maturity, scale):
+    f = lambda y: dirty_from_yield_scaled(y, settle, coupon, maturity, scale) - dirty
+    return brentq(f, -0.20, 0.30, xtol=1e-12)

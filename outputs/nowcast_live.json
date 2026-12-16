@@ -1,0 +1,43 @@
+{
+  "as_of": "2026-12-15",
+  "target_month": "2026-12",
+  "head_sa_mm": 0.005428665195479144,
+  "core_sa_mm": 0.22485635301592186,
+  "sigma_head": 0.11560521431388515,
+  "sigma_core": 0.108497255700731,
+  "nsa_level": 334.9901763098006,
+  "nsa_mm": -0.31241033513851324,
+  "sigma_nsa_level": 0.3677436084840353,
+  "nsa_prev": 336.04,
+  "sf_target": 0.9934044051586228,
+  "next_month": "2027-01",
+  "head2_sa_mm": 0.19398673546559805,
+  "core2_sa_mm": 0.22485635301592186,
+  "nsa_level2": 336.3062907392009,
+  "nsa2_mm": 0.39288149995873045,
+  "sigma_nsa_level2": 0.5340509362469047,
+  "nsa_level_quantiles": {
+    "5": 334.3852919015974,
+    "25": 334.74213701517795,
+    "50": 334.9901763098006,
+    "75": 335.2382156044232,
+    "95": 335.59506071800377
+  },
+  "models": {
+    "airfares": "model_ar1_120",
+    "food": "mean12",
+    "gasoline": "model_gas",
+    "medical_services": "mean24",
+    "new_vehicles": "model_ar1_120",
+    "oer": "mean6",
+    "other_core_goods": "model_ar1_120",
+    "other_core_services": "mean12",
+    "other_energy": "model_ar1",
+    "rent": "mean6",
+    "transport_ex_airfares": "model_ar1_120",
+    "used_vehicles": "model_ar1_120"
+  },
+  "cleveland_head": 0.0526314524144134,
+  "cleveland_core": 0.240733183865268,
+  "cleveland_date": "2026-12-15"
+}

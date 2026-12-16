@@ -29,6 +29,8 @@ How it works for a target month T, nowcast made on date as_of:
 
 4. Aggregate the leaf changes with the step-1 weights into headline and core.
 """
+import warnings
+
 import numpy as np
 import pandas as pd
 from dateutil.relativedelta import relativedelta
@@ -37,7 +39,11 @@ from src import seasonals, weights
 from src.data import fred
 from src.vintages import CORE_LEAVES, LEAVES, TREE
 
-HIST_MONTHS = 132  # how much leaf history we rebuild each month
+HIST_MONTHS = 132
+
+# Empty-month averages (an indicator with no data yet) are expected; they give NaN.
+warnings.filterwarnings("ignore", message="Mean of empty slice")
+warnings.filterwarnings("ignore", message="invalid value encountered in scalar divide")  # how much leaf history we rebuild each month
 
 
 def monthly(s):
@@ -126,11 +132,31 @@ def indicator(name):
 
 
 def month_avg(series, month, as_of):
-    """Average of observations dated in `month` and on or before as_of."""
+    """Average of an indicator over `month`, using only data dated <= as_of.
+
+    If the month is not over yet, the dates still to come are filled with the
+    last observed price (a random walk, the standard assumption for gasoline).
+    Weekly series are filled on their usual weekday, daily series on weekdays.
+    """
     month = pd.Timestamp(month)
-    s = series[(series.index >= month) & (series.index < month + relativedelta(months=1))]
-    s = s[s.index <= pd.Timestamp(as_of)]
-    return s.mean() if len(s) else np.nan
+    as_of = pd.Timestamp(as_of)
+    month_end = month + relativedelta(months=1) - pd.Timedelta(days=1)
+    s = series[(series.index >= month) & (series.index <= month_end)]
+    s = s[s.index <= as_of]
+    if as_of >= month_end:
+        return s.mean() if len(s) else np.nan
+    hist = series[series.index <= as_of]
+    if hist.empty:
+        return np.nan
+    last = hist.iloc[-1]
+    weekly = (hist.index[-1] - hist.index[-2]).days >= 6 if len(hist) > 1 else False
+    future = pd.date_range(max(as_of + pd.Timedelta(days=1), month), month_end, freq="D")
+    if weekly:
+        future = future[future.weekday == hist.index[-1].weekday()]
+    else:
+        future = future[future.weekday < 5]
+    vals = list(s.values) + [last] * len(future)
+    return float(np.mean(vals)) if vals else np.nan
 
 
 def indicator_dlog(name, month, as_of):
@@ -309,4 +335,101 @@ def actual_leaf_mm(actual, T, L_known):
             w_res = wn[parent] - sum(wn[k] for k in kids)
             vals[resid] = (wn[parent] * ch[parent] - sum(wn[k] * ch[k] for k in kids)) / w_res
         out[kind] = pd.Series(vals)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 5. The live nowcast (what the dashboard and desk note use)
+# ---------------------------------------------------------------------------
+
+def choose_live_models(bt, window=36, min_obs=24, default="mean3"):
+    """Same selection rule as the backtest, applied after the last released month."""
+    cand = bt["cand"].merge(bt["leaf_actual"], on=["target", "leaf"], suffixes=("", "_act"))
+    cand["err2"] = (cand["sa_mm"] - cand["sa_mm_act"]) ** 2
+    last = sorted(cand["target"].unique())[-window:]
+    h = cand[cand["target"].isin(last)].dropna(subset=["err2"])
+    stats_ = h.groupby(["leaf", "model"])["err2"].agg(["mean", "count"])
+    stats_ = stats_[stats_["count"] >= min_obs].reset_index()
+    return {leaf: (g.loc[g["mean"].idxmin(), "model"] if len(g) else default)
+            for leaf, g in stats_.groupby("leaf")}
+
+
+def nowcast_live(as_of=None, horizon_extra=1):
+    """Nowcast the next unreleased month (and a forecast for the month after).
+
+    Returns a dict with the target month, leaf table, SA headline/core m/m,
+    the NSA index level, error scales and bucket probabilities.
+    """
+    from src import evaluate as ev
+    from src import vintages as vt
+
+    as_of = pd.Timestamp(as_of) if as_of is not None else pd.Timestamp.today().normalize()
+    vint = vt.load_all_vintages()
+    known = {k: vt.snapshot(v, as_of) for k, v in vint.items()}
+    last = monthly(known[("all", "nsa")]).index.max()
+    T = last + relativedelta(months=1)
+    L, cand = leaf_candidates(known, T, as_of, sf_method="drift")
+    bt = ev.load_candidates()
+    choice = choose_live_models(bt)
+    sel = pd.DataFrame([cand[(cand.leaf == leaf) & (cand.model == choice.get(leaf, "mean3"))].iloc[0]
+                        for leaf in LEAVES]).set_index("leaf")
+    sel["w_all"] = L["w_all"] * 100
+    sel["contrib_head_bp"] = sel["sa_mm"] * L["w_all"] * 1e4
+    head, core = aggregate(sel["sa_mm"], L["w_all"], L["w_core"])
+
+    # Error scales from the backtest's real-time errors (same rule as evaluate.py)
+    t = pd.read_csv(ev.DATA_PROCESSED / "nowcast_backtest_full.csv", parse_dates=["target"])
+    sig = {}
+    for col, err in (("head", t["err_nc_head"]), ("core", t["err_nc_core"]), ("nsa", t["err_nsa_level"])):
+        e = err.dropna().iloc[-ev.SIGMA_WINDOW:]
+        sig[col] = 1.4826 * e.abs().median()
+
+    sa_all = monthly(known[("all", "sa")])
+    nsa_all = monthly(known[("all", "nsa")])
+    sf = seasonals.factors(nsa_all, sa_all)
+    sf_T = seasonals.project_factor(sf, T, "drift")
+    sa_T = sa_all[last] * (1 + head)
+    nsa_T = sa_T * sf_T
+
+    # Month after: same leaf models (trailing means are flat), gasoline at the
+    # latest weekly price held flat for the whole month.
+    T2 = T + relativedelta(months=1)
+    gas = indicator("gas")
+    gas_T_avg = month_avg(gas, T, as_of)
+    gas_last = gas[gas.index <= as_of].iloc[-1]
+    gas_row = cand[(cand.leaf == "gasoline") & (cand.model == "model_gas")]
+    leaf2 = sel["sa_mm"].copy()
+    if len(gas_row):
+        # re-use the gasoline regression slope by finite difference on the log change
+        y_hist = mm(L["nsa"]["gasoline"]).dropna().iloc[-96:]
+        X = np.array([indicator_dlog("gas", m, as_of) for m in y_hist.index])
+        beta = _ols(y_hist.values, X)
+        nsa_gas2 = beta[0] + beta[1] * np.log(gas_last / gas_T_avg)
+        sf_g = seasonals.factors(L["nsa"]["gasoline"], L["sa"]["gasoline"])
+        sf_g_T = seasonals.project_factor(sf_g, T, "drift")
+        sf_g_T2 = seasonals.project_factor(pd.concat([sf_g, pd.Series({T: sf_g_T})]), T2, "drift")
+        leaf2["gasoline"] = seasonals.nsa_to_sa_mm(nsa_gas2, sf_g_T, sf_g_T2)
+    head2, core2 = aggregate(leaf2, L["w_all"], L["w_core"])
+    sf_ext = pd.concat([sf, pd.Series({T: sf_T})])
+    sf_T2 = seasonals.project_factor(sf_ext, T2, "drift")
+    sa_T2 = sa_T * (1 + head2)
+    nsa_T2 = sa_T2 * sf_T2
+
+    from scipy import stats as st
+    out = {
+        "as_of": as_of, "target": T, "last_released": last, "models": choice,
+        "leaves": sel, "head_sa_mm": head * 100, "core_sa_mm": core * 100,
+        "sigma_head": sig["head"], "sigma_core": sig["core"], "sigma_nsa_level": sig["nsa"],
+        "nsa_prev": nsa_all[last], "sa_prev": sa_all[last], "sf_T": sf_T, "nsa_level": nsa_T,
+        "nsa_mm": (nsa_T / nsa_all[last] - 1) * 100,
+        "head_probs": pd.Series(ev.bucket_probs(head * 100, sig["head"]), index=ev.BUCKETS),
+        "core_probs": pd.Series(ev.bucket_probs(core * 100, sig["core"]), index=ev.BUCKETS),
+        "target2": T2, "head2_sa_mm": head2 * 100, "core2_sa_mm": core2 * 100,
+        "sf_T2": sf_T2, "nsa_level2": nsa_T2, "nsa2_mm": (nsa_T2 / nsa_T - 1) * 100,
+        # Two-step error grows: one-step error on each month, compounding into the level.
+        "sigma_nsa_level2": np.sqrt(sig["nsa"] ** 2 + (sig["head"] / 100 * nsa_T) ** 2),
+        "sa_hist": sa_all, "nsa_hist": nsa_all, "sf_hist": sf,
+    }
+    q = st.norm.ppf([0.05, 0.25, 0.5, 0.75, 0.95])
+    out["nsa_level_quantiles"] = pd.Series(nsa_T + q * sig["nsa"], index=[5, 25, 50, 75, 95])
     return out
