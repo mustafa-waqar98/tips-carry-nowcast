@@ -33,6 +33,9 @@ def _get(endpoint, params, retries=4):
             if r.status_code == 429:
                 time.sleep(5 * (attempt + 1))
                 continue
+            if 400 <= r.status_code < 500:
+                # Bad series id etc.: retrying will not help.
+                raise RuntimeError(f"FRED {r.status_code} for {endpoint} {params.get('series_id')}")
             r.raise_for_status()
             return r.json()
         except requests.RequestException as e:

@@ -1,0 +1,75 @@
+id,name,role,freq,first,last,n_vintages,first_vintage,median_lag_days,ok
+CUSR0000SETB01,CPI Gasoline (all types) (SA),cpi_component,M,1967-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SETB01,CPI Gasoline (all types) (NSA),cpi_component,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CPIUFDSL,CPI Food (SA),cpi_component,M,1947-01-01,2026-11-01,378,1996-12-12,12.0,True
+CPIUFDNS,CPI Food (NSA),cpi_component,M,1913-01-01,2026-11-01,933,1949-03-24,12.0,True
+CUSR0000SEHA,CPI Rent of primary residence (SA),cpi_component,M,1981-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SEHA,CPI Rent of primary residence (NSA),cpi_component,M,1914-12-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SEHC,CPI Owners' equivalent rent of residences (SA),cpi_component,M,1983-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SEHC,CPI Owners' equivalent rent of residences (NSA),cpi_component,M,1982-12-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SETA01,CPI New vehicles (SA),cpi_component,M,1953-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SETA01,CPI New vehicles (NSA),cpi_component,M,1947-03-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SETA02,CPI Used cars and trucks (SA),cpi_component,M,1953-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SETA02,CPI Used cars and trucks (NSA),cpi_component,M,1952-12-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SETG01,CPI Airline fares (SA),cpi_component,M,1989-01-01,2026-11-01,168,2013-09-17,12.0,True
+CUUR0000SETG01,CPI Airline fares (NSA),cpi_component,M,1963-12-01,2026-11-01,159,2013-09-17,12.0,True
+CUSR0000SAM2,CPI Medical care services (SA),cpi_component,M,1956-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SAM2,CPI Medical care services (NSA),cpi_component,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CPIAUCSL,CPI All items (SA),cpi_aggregate,M,1947-01-01,2026-11-01,672,1972-07-21,12.0,True
+CPIAUCNS,CPI All items (NSA),cpi_aggregate,M,1913-01-01,2026-11-01,934,1949-03-24,12.0,True
+CPILFESL,CPI All items less food and energy (SA),cpi_aggregate,M,1957-01-01,2026-11-01,379,1996-12-12,12.0,True
+CPILFENS,CPI All items less food and energy (NSA),cpi_aggregate,M,1957-01-01,2026-11-01,361,1996-12-12,12.0,True
+CPIENGSL,CPI Energy (SA),cpi_aggregate,M,1957-01-01,2026-11-01,378,1996-12-12,12.0,True
+CPIENGNS,CPI Energy (NSA),cpi_aggregate,M,1957-01-01,2026-11-01,360,1996-12-12,12.0,True
+CUSR0000SACE,CPI Energy commodities (SA),cpi_aggregate,M,1957-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SACE,CPI Energy commodities (NSA),cpi_aggregate,M,1957-01-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SEHF,CPI Energy services (SA),cpi_aggregate,M,1947-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SEHF,CPI Energy services (NSA),cpi_aggregate,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SACL1E,CPI Commodities less food and energy commodities (SA),cpi_aggregate,M,1957-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SACL1E,CPI Commodities less food and energy commodities (NSA),cpi_aggregate,M,1957-01-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SASLE,CPI Services less energy services (SA),cpi_aggregate,M,1967-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SASLE,CPI Services less energy services (NSA),cpi_aggregate,M,1957-01-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SAH1,CPI Shelter (SA),cpi_aggregate,M,1953-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SAH1,CPI Shelter (NSA),cpi_aggregate,M,1952-12-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SAS4,CPI Transportation services (SA),cpi_aggregate,M,1956-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SAS4,CPI Transportation services (NSA),cpi_aggregate,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SETB,CPI Motor fuel (SA),cpi_detail,M,1967-01-01,2026-11-01,199,2011-04-15,12.0,True
+CUUR0000SETB,CPI Motor fuel (NSA),cpi_detail,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SEHE,CPI Fuel oil and other fuels (SA),cpi_detail,M,1947-01-01,2026-11-01,195,2011-04-15,12.0,True
+CUUR0000SEHE,CPI Fuel oil and other fuels (NSA),cpi_detail,M,1935-03-01,2026-11-01,188,2011-04-15,12.0,True
+CUSR0000SEHF01,CPI Electricity (SA),cpi_detail,M,1952-01-01,2026-11-01,177,2013-01-16,12.0,True
+CUUR0000SEHF01,CPI Electricity (NSA),cpi_detail,M,1913-12-01,2026-11-01,167,2013-01-16,12.0,True
+CUSR0000SEHF02,CPI Utility (piped) gas service (SA),cpi_detail,M,1952-01-01,2026-11-01,177,2013-01-16,12.0,True
+CUUR0000SEHF02,CPI Utility (piped) gas service (NSA),cpi_detail,M,1935-03-01,2026-11-01,167,2013-01-16,12.0,True
+GASREGW,"EIA US regular gasoline, all formulations",leading,W,1990-08-20,2026-12-14,897,2009-09-28,1.0,True
+GASREGCOVW,"EIA US regular gasoline, conventional",leading,W,1990-08-20,2026-12-14,781,2011-12-19,1.0,True
+GASREGREFW,"EIA US regular gasoline, reformulated",leading,W,1994-11-28,2026-12-14,781,2011-12-19,1.0,True
+GASALLW,"EIA US all grades gasoline, all formulations",leading,W,1993-04-05,2026-12-14,897,2009-09-28,1.0,True
+GASALLCOVW,"EIA US all grades gasoline, conventional",leading,W,1994-11-28,2026-12-14,781,2011-12-19,1.0,True
+GASDESW,EIA US on-highway diesel,leading,W,1994-03-21,2026-12-14,895,2009-09-28,1.0,True
+DJFUELUSGULF,"Kerosene-type jet fuel, US Gulf Coast spot",leading,D,1990-04-02,2026-12-08,809,2011-04-06,6.0,True
+DHOILNYH,"No. 2 heating oil, New York Harbor spot",leading,D,1986-06-02,2026-12-08,809,2011-04-06,6.0,True
+DCOILWTICO,"WTI crude oil, Cushing spot",leading,D,1986-01-02,2026-12-08,810,2011-04-06,6.0,True
+DCOILBRENTEU,Brent crude oil spot,leading,D,1987-05-20,2026-12-08,812,2011-04-06,6.0,True
+DHHNGSP,Henry Hub natural gas spot,leading,D,1997-01-07,2026-12-08,619,2014-12-10,5.0,True
+DGASUSGULF,"Conventional regular gasoline, US Gulf Coast spot",leading,D,1986-06-02,2026-12-08,809,2011-04-06,6.0,True
+DGASNYH,"Conventional regular gasoline, NY Harbor spot",leading,D,1986-06-02,2026-12-08,809,2011-04-06,6.0,True
+WPU3022,PPI commodity: airline passenger services (NSA),leading,M,2008-12-01,2026-11-01,143,2015-03-13,13.0,True
+WPS3022,PPI commodity: airline passenger services (SA),leading,M,2008-12-01,2026-11-01,147,2015-03-13,13.0,True
+PCU481111481111,PPI industry: scheduled passenger air transportation,leading,M,1989-12-01,2026-11-01,139,2015-04-14,13.0,True
+PCU9241269241261,PPI: premiums for private passenger auto insurance,leading,M,1998-06-01,2026-11-01,139,2015-04-14,13.0,True
+PCU5241265241261,"PPI: direct P&C insurers, private passenger auto insurance",leading,M,1998-06-01,2026-11-01,139,2015-04-14,13.0,True
+WPU51,PPI commodity: health care services,leading,M,2009-06-01,2026-11-01,140,2015-03-13,13.0,True
+WPU511101,PPI commodity: physician care (NSA),leading,M,2009-03-01,2026-11-01,142,2015-03-13,13.0,True
+WPS511101,PPI commodity: physician care (SA),leading,M,2009-03-01,2026-11-01,147,2015-03-13,13.0,True
+WPU512101,PPI commodity: hospital inpatient care (NSA),leading,M,2008-12-01,2026-11-01,142,2015-03-13,13.0,True
+WPS512101,PPI commodity: hospital inpatient care (SA),leading,M,2008-12-01,2026-11-01,147,2015-03-13,13.0,True
+WPU511104,PPI commodity: hospital outpatient care (NSA),leading,M,2008-12-01,2026-11-01,142,2015-03-13,13.0,True
+WPS511104,PPI commodity: hospital outpatient care (SA),leading,M,2008-12-01,2026-11-01,96,2015-03-13,75.0,True
+PCU621111621111,PPI industry: offices of physicians ex mental health,leading,M,1993-12-01,2026-11-01,138,2015-04-14,13.0,True
+PCU622110622110,PPI industry: general medical and surgical hospitals,leading,M,1992-12-01,2026-11-01,139,2015-04-14,13.0,True
+WPU1411,PPI commodity: motor vehicles,leading,M,1947-01-01,2026-11-01,142,2015-03-13,13.0,True
+WPU141101,PPI commodity: passenger cars and chassis,leading,M,1937-01-01,2026-11-01,141,2015-03-13,13.0,True
+WPU141105,"PPI commodity: light trucks <=14,000 lb incl. minivans/SUVs",leading,M,1964-01-01,2026-11-01,142,2015-03-13,13.0,True
+PCU336110336110,"PPI industry: automobile, light truck and utility vehicle mfg",leading,M,1975-12-01,2026-11-01,140,2015-04-14,13.0,True
+PCU441110441110102,"PPI: new car dealers, used vehicle sales (margin)",leading,M,1999-12-01,2026-11-01,140,2015-04-14,13.0,True
