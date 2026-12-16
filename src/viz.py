@@ -376,6 +376,36 @@ def chart_seasonal_strategy(summ):
                    yaxis=dict(range=[s["mean_net_bp"].min() * 1.25, 3]))
 
 
+def chart_cost_grid(grid, be, edge):
+    from plotly.subplots import make_subplots
+    names = {"nowcast": "Nowcast accrual", "naive": "Naive accrual (last year's same month)", "oracle": "Perfect CPI foresight"}
+    colors = {"nowcast": BLUE, "naive": LIGHTGREY, "oracle": TEXT2}
+    fig = make_subplots(rows=1, cols=3, shared_yaxes=True, horizontal_spacing=0.04,
+                        subplot_titles=[f"{h}-month hold" for h in (1, 2, 3)])
+    for i, h in enumerate((1, 2, 3), start=1):
+        for v in ("naive", "nowcast", "oracle"):
+            r = grid[(grid["variant"] == v) & (grid["horizon_m"] == h)]
+            b = be[(be["variant"] == v) & (be["horizon_m"] == h)]["breakeven_cost_bp"].iloc[0]
+            fig.add_trace(go.Scatter(x=r["cost_bp"], y=r["mean_net_bp"], mode="lines+markers", name=names[v],
+                                     legendgroup=v, showlegend=(i == 1),
+                                     line=dict(color=colors[v], width=2.5 if v == "nowcast" else 2),
+                                     marker=dict(size=8, line=dict(color="white", width=2)),
+                                     hovertemplate=f"{names[v]}<br>cost %{{x}}bp: net %{{y:+.1f}}bp per trade<br>break-even cost {b:.2f}bp<extra></extra>"),
+                          row=1, col=i)
+        fig.add_hline(y=0, line=dict(color=LIGHTGREY, width=1), row=1, col=i)
+    o1 = grid[(grid["variant"] == "oracle") & (grid["horizon_m"] == 1) & (grid["cost_bp"] == 0)]["mean_net_bp"].iloc[0]
+    bev = lambda v: "/".join(f"{x:g}" for x in be[be["variant"] == v].sort_values("horizon_m")["breakeven_cost_bp"])
+    title = (f"Cost is not the main problem at 1 month: perfect CPI foresight earns only {o1:+.1f}bp per trade before costs. "
+             f"Break-even all-in cost (1/2/3-month): perfect foresight {bev('oracle')}bp, nowcast {bev('nowcast')}bp, naive {bev('naive')}bp")
+    _layout(fig, title, "Mean net P&L per pair trade, bp of breakeven, for a fixed all-in round-trip cost per trade; the rule trades only "
+            "when |projected carry| exceeds that cost. Oct 2015 to Nov 2026, front 3 TIPS vs matched nominals.",
+            height=520, margin=dict(l=60, r=30, t=185, b=90), hovermode="closest",
+            legend=dict(orientation="h", y=-0.28, x=0))
+    fig.update_xaxes(title_text="All-in round-trip cost, bp", tickvals=[0, 2, 5, 10, 15])
+    fig.update_yaxes(title_text="Net bp per trade", row=1, col=1)
+    return fig
+
+
 def chart_carry_offset(pairs):
     x = pairs[pairs["horizon"] == 1]
     mtm = x["pnl"] - x["carry_oracle"]
@@ -407,8 +437,8 @@ def seasonal_table(summ, diff):
     dtxt = "; ".join(f"{int(r['horizon_m'])}m {r['mean_diff_bp_per_month']:+.1f}bp/month (t={r['t_hac']:.2f})" for _, r in d.iterrows())
     return ("<table class='t'><thead><tr><th>Accrual</th><th>Hold</th><th>Trades</th><th>Hit (net)</th><th>Gross bp</th><th>Cost bp</th>"
             "<th>Net bp</th><th>t (HAC, monthly)</th></tr></thead><tbody>" + rows + "</tbody></table>"
-            f"<p class='note'>Value of the nowcast over the naive accrual (paired monthly net P&L, nowcast minus naive): {dtxt}. "
-            "Positive but not significant. Rule: trade when |projected carry| exceeds round-trip bid/ask plus repo bid/offer; "
+            f"<p class='note'>Table: model costs (FedInvest spreads with floors plus repo bid/offer, about 15bp all-in). "
+            f"Paired monthly net P&L, nowcast minus naive, under these costs: {dtxt}; this depends on the cost threshold (see the gross edge above). Rule: trade when |projected carry| exceeds round-trip bid/ask plus repo bid/offer; "
             "long breakeven if positive, short if negative. Universe: every TIPS ever issued (no survivorship), each paired with the "
             "closest-maturity nominal note. FedInvest end-of-day marks.</p>")
 
@@ -458,7 +488,14 @@ def build_dashboard(path=None):
         sd = pd.read_csv(OUTPUTS / "seasonal_carry_nowcast_value.csv")
         sp = pd.read_csv(OUTPUTS / "seasonal_carry_pairs.csv")
         parts.append("<h2>6. Can you trade the seasonal carry? Backtest 2015 to 2026</h2>")
-        parts.append(f"<div class='card'>{_html(chart_seasonal_strategy(ss))}</div>")
+        grid = pd.read_csv(OUTPUTS / "seasonal_carry_cost_grid.csv")
+        bec = pd.read_csv(OUTPUTS / "seasonal_carry_breakeven_cost.csv")
+        edge = pd.read_csv(OUTPUTS / "seasonal_carry_gross_edge.csv")
+        parts.append(f"<div class='card'>{_html(chart_cost_grid(grid, bec, edge))}</div>")
+        etxt = "; ".join(f"{int(r['horizon_m'])}-month {r['edge_per_pair_bp']:+.1f}bp per pair (t={r['edge_t_hac']:.2f})" for _, r in edge.iterrows())
+        parts.append(f"<div class='card'><p class='lede' style='margin:4px 0'><b>The nowcast's value is its gross edge over the naive accrual</b> "
+                     f"(both traded on every pair at zero cost): {etxt}. None is significant, and at 3 months the nowcast beats even perfect foresight, "
+                     f"which points to noise rather than CPI skill.</p></div>")
         parts.append(f"<div class='card'>{_html(chart_carry_offset(sp))}</div>")
         parts.append(f"<div class='card'>{seasonal_table(ss, sd)}</div>")
     parts.append("<p class='note'>Sources: BLS CPI via FRED/ALFRED (St. Louis Fed), TreasuryDirect (FedInvest prices, TIPS index ratios), "

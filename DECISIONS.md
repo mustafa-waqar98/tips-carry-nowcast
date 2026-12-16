@@ -40,3 +40,7 @@ Ambiguities resolved without asking, with the reason for each choice.
 
     In the nowcast variant only month T uses the nowcast; months T+1 and T+2 use the naive rule in every variant. Our backtest only stores one-step nowcasts, and this keeps the nowcast-vs-naive comparison clean.
 20. **Final coupon period yield.** Switched to the street simple-interest convention, because the strategy prices bonds in their last coupon period.
+21. **Cost grid for the seasonal strategy.**
+    - The 1x model cost (FedInvest spreads with floors, plus 10bp a year repo bid/offer) averages about 15bp all-in, which is punitive compared with dealer markets for front breakevens. I could not verify dealer quotes, so results are reported for fixed all-in costs of 0, 2, 5, 10 and 15bp. The cost also acts as the trade threshold.
+    - Break-even cost = the highest cost, on a 0.25bp grid, at which mean net P&L per trade is still positive.
+    - The headline measure of the nowcast's value is its gross edge over the naive accrual at zero cost, because that does not depend on the cost assumption.

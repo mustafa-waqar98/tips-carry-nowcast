@@ -174,9 +174,17 @@ def pair_trade(tip, nom, t0, t1, px0, px1, cpi_known, paths, rate):
     # Costs in bp (round trip).
     def half(p_full_spread, floor):
         return max(p_full_spread if np.isfinite(p_full_spread) else 0.0, floor) / 2
-    bidask = 2 * (half(tip["spread0"], TIPS_FLOOR) * ir0 + k * half(nom["spread0"], NOM_FLOOR))
+    ba_t = 2 * half(tip["spread0"], TIPS_FLOOR) * ir0
+    ba_n = 2 * k * half(nom["spread0"], NOM_FLOOR)
+    bidask = ba_t + ba_n
     repo = REPO_BIDOFFER * (cash_t0 + k * cash_n0) * days / 360
-    out.update(bidask_bp=bidask / dv_t, repo_bp=repo / dv_t, hedge_k=k, real_yield=y_t,
+    out.update(bidask_bp=bidask / dv_t, repo_bp=repo / dv_t, bidask_tips_bp=ba_t / dv_t, bidask_nom_bp=ba_n / dv_t,
+               fi_spread_tips=tip["spread0"], fi_spread_nom=nom["spread0"],
+               # FedInvest buy/sell spread expressed in bp of yield on each bond
+               fi_spread_tips_bp=tip["spread0"] / (dv_t / ir0) if np.isfinite(tip["spread0"]) else np.nan,
+               fi_spread_nom_bp=nom["spread0"] / dv_n if np.isfinite(nom["spread0"]) else np.nan,
+               years_to_maturity=(m_t - s0).days / 365.25,
+               hedge_k=k, real_yield=y_t,
                nominal_yield=y_n, be_bp=(y_n - y_t) * 1e4, days=days, dv01_tips=dv_t)
     return out
 
@@ -350,3 +358,63 @@ if __name__ == "__main__":
     print(s.round(2).to_string())
     print(d.round(3).to_string())
     print(a.round(3).to_string())
+
+
+# ---------------------------------------------------------------------------
+# Cost grid: a fixed all-in round-trip cost per trade, in bp of breakeven
+# ---------------------------------------------------------------------------
+
+COST_GRID = (0.0, 2.0, 5.0, 10.0, 15.0)
+
+
+def net_at_cost(trades, variant, horizon, cost):
+    """Mean and total net bp per trade when every trade costs `cost` bp round trip
+    and the rule trades only when |projected carry| > cost."""
+    th = trades[trades["horizon"] == horizon]
+    sig = th[f"carry_{variant}"]
+    take = sig.abs() > cost
+    net = (np.sign(sig) * th["pnl"] - cost)[take]
+    monthly = net.groupby(th.loc[take, "target"]).sum().reindex(th["target"].unique(), fill_value=0.0)
+    return dict(trades=int(take.sum()), mean_gross_bp=(net + cost).mean(), mean_net_bp=net.mean(),
+                total_net_bp=net.sum(), hit_rate=(net > 0).mean(),
+                monthly_t_hac=_hac_t(monthly.values, max(horizon - 1, 1)))
+
+
+def breakeven_cost(trades, variant, horizon, step=0.25, top=40.0):
+    """Highest all-in cost at which the strategy still makes money per trade.
+    Scans upwards and returns the last cost before mean net P&L turns negative
+    (0 if it is negative even at zero cost)."""
+    last = 0.0
+    for c in np.arange(0.0, top + step, step):
+        r = net_at_cost(trades, variant, horizon, c)
+        if r["trades"] == 0 or not (r["mean_net_bp"] > 0):
+            return last if c > 0 else 0.0
+        last = c
+    return last
+
+
+def cost_grid(trades):
+    rows, be = [], []
+    for v in VARIANTS:
+        for h in HORIZONS:
+            for c in COST_GRID:
+                rows.append(dict(variant=v, horizon_m=h, cost_bp=c, **net_at_cost(trades, v, h, c)))
+            be.append(dict(variant=v, horizon_m=h, breakeven_cost_bp=breakeven_cost(trades, v, h)))
+    grid, be = pd.DataFrame(rows), pd.DataFrame(be)
+    # Gross edge of the nowcast over naive at zero cost (every pair traded on the sign of carry).
+    edge = []
+    for h in HORIZONS:
+        th = trades[trades["horizon"] == h]
+        g_now = np.sign(th["carry_nowcast"]) * th["pnl"]
+        g_nai = np.sign(th["carry_naive"]) * th["pnl"]
+        d = (g_now - g_nai).groupby(th["target"]).sum()
+        edge.append(dict(horizon_m=h, pairs=len(th), gross_nowcast_bp=g_now.mean(), gross_naive_bp=g_nai.mean(),
+                         gross_oracle_bp=(np.sign(th["carry_oracle"]) * th["pnl"]).mean(),
+                         edge_per_pair_bp=(g_now - g_nai).mean(), edge_per_month_bp=d.mean(),
+                         edge_t_hac=_hac_t(d.values, max(h - 1, 1)),
+                         sign_differs=(np.sign(th["carry_nowcast"]) != np.sign(th["carry_naive"])).mean()))
+    edge = pd.DataFrame(edge)
+    grid.to_csv(OUTPUTS / "seasonal_carry_cost_grid.csv", index=False)
+    be.to_csv(OUTPUTS / "seasonal_carry_breakeven_cost.csv", index=False)
+    edge.to_csv(OUTPUTS / "seasonal_carry_gross_edge.csv", index=False)
+    return grid, be, edge

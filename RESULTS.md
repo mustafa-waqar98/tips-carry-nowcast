@@ -130,21 +130,56 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 
 The 2-month hold falls in between (nowcast −14.9, naive −16.8). At 2x costs every variant loses 13 to 36bp per trade.
 
+**Where the ~15bp model cost comes from** (1-month hold, medians by bond; `outputs/seasonal_carry_pairs.csv`)
+
+| Front TIPS | Years left | Real DV01 per 100 | FedInvest TIPS buy/sell | in bp of yield | Nominal buy/sell | in bp | TIPS leg | Nominal leg | Repo bid/offer |
+|---|---|---|---|---|---|---|---|---|---|
+| 1st | 0.27 | 0.0036 | 3/64 (86% missing → floor) | 7.8 | 1/64 | 3.1 | 11.7 | 3.0 | 6.1 |
+| 2nd | 0.59 | 0.0070 | 3/64 | 6.2 | 1/64 | 2.4 | 7.3 | 2.1 | 2.9 |
+| 3rd | 0.92 | 0.0108 | 3/64 | 5.4 | 1/64 | 1.7 | 5.5 | 1.8 | 1.9 |
+
+Reading the table:
+- The cost is mostly a DV01 effect. A 3/64 price spread on a 3-month bond is about 8bp of yield.
+- The FedInvest spreads themselves (3/64 TIPS, 1/64 nominal) are wider than my floors. They are wider than dealer markets on front nominals.
+- My repo bid/offer (10bp a year on both legs) adds 2–6bp.
+- So the 1x model cost of about 15bp is punitive compared with the few bp all-in that a dealer would quote on a front breakeven. **I could not verify dealer quotes from here,** so the result is shown across a cost grid.
+
+**Cost grid.** The table shows mean net bp per pair trade at a fixed all-in round-trip cost. The rule trades when |projected carry| exceeds that cost (`outputs/seasonal_carry_cost_grid.csv`).
+
+| Accrual | Hold | 0bp | 2bp | 5bp | 10bp | 15bp | Break-even cost |
+|---|---|---|---|---|---|---|---|
+| Nowcast | 1m | −5.1 | −7.4 | −10.0 | −15.1 | −20.7 | none (loses at 0) |
+| Naive | 1m | −4.8 | −7.6 | −11.8 | −16.3 | −22.2 | none |
+| Perfect foresight | 1m | +0.6 | −0.2 | −3.0 | −5.9 | −9.8 | 1.75bp |
+| Nowcast | 2m | −1.8 | −3.7 | −4.9 | −11.4 | −15.9 | none |
+| Naive | 2m | −1.1 | −3.6 | −4.9 | −9.4 | −15.2 | none |
+| Perfect foresight | 2m | +6.3 | +4.7 | +1.3 | −1.2 | −3.8 | 7.25bp |
+| Nowcast | 3m | +10.5 | +8.1 | +5.3 | +1.6 | −2.4 | 12bp |
+| Naive | 3m | +1.3 | −1.0 | −2.4 | −7.7 | −12.7 | 1bp |
+| Perfect foresight | 3m | +7.7 | +5.3 | +4.3 | +1.5 | −5.0 | 11bp |
+
+None of the positive cells is significant: the largest monthly HAC t-stat is 1.24 (nowcast, 3m, zero cost).
+
 **Findings**
 
-1. **The strategy does not work after costs, even with perfect knowledge of the next CPI print.**
-   - Round-trip costs on front-end pairs are about 15–17bp of breakeven, because DV01s are tiny.
-   - Gross edges are 5–14bp at best.
-2. **The market already prices the seasonal accrual.**
-   - Regressing the mark-to-market P&L on the carry actually accrued gives a slope of **−1.0 in all 9 hold × bond cells** (−0.95 to −1.13). The correlation between realised P&L and carry is about zero (−0.12 to +0.03).
-   - Front-end real yields embed the known seasonal path. As the bond rolls through it, the breakeven gives the carry back one for one.
-   - "Carry at constant yields" is therefore the wrong yardstick for front-end TIPS. The right comparison is the nowcast against the market-implied CPI fixing (from CPI fixing swaps, or from adjacent TIPS). That is the natural next step, and `data/manual/cpi_fixings.csv` is ready for it.
-3. **The nowcast does project accrual much better than the naive rule** (`outputs/seasonal_carry_accuracy.csv`).
+1. **The nowcast's value is its gross edge over the naive accrual, and it is not there.**
+   - Gross edge, every pair traded on the sign of projected carry at zero cost (`outputs/seasonal_carry_gross_edge.csv`):
+     - 1 month: −0.3bp per pair (t=−0.09);
+     - 2 months: −0.7bp (t=−0.10);
+     - 3 months: +9.2bp (t=1.81).
+   - The 3-month number should not be read as skill. Months T+1 and T+2 are projected the same way in both variants, and at 3 months the nowcast beats even perfect foresight of month T (+10.5 vs +7.7bp gross). That points to noise from a few months.
+   - **Correction.** My previous summary said the nowcast lost less than naive at every horizon. That was true only under the cost-dependent trade threshold. With no threshold, the 1m and 2m gross edges are slightly negative.
+2. **Costs are not the main obstacle at 1 month; at 2–3 months they decide the result.**
+   - Perfect foresight of the next CPI print earns only +0.6bp per trade gross over a 1-month hold, and breaks even at 1.75bp.
+   - Over 2–3 months it earns +6 to +8bp gross, and breaks even at 7–11bp. So at realistic dealer costs (a few bp) a perfect forecaster would make a small, insignificant profit.
+3. **The market already prices the seasonal accrual.**
+   - Regressing mark-to-market P&L on the carry actually accrued gives a slope of **−1.0 in all 9 hold × bond cells** (−0.95 to −1.13). The correlation between realised P&L and carry is about zero (−0.12 to +0.03).
+   - Front-end real yields embed the known seasonal path, and the breakeven gives the carry back as the bond rolls through it. Constant-yield carry is the wrong yardstick here.
+   - The right signal is the nowcast vs the market-implied CPI fixing, from fixing swaps or adjacent TIPS. `data/manual/cpi_fixings.csv` is ready for it.
+4. **The nowcast projects accrual much better than the naive rule; it just does not monetise in this trade** (`outputs/seasonal_carry_accuracy.csv`).
    - Carry projection RMSE: 14.4bp vs 36.0bp at 1 month (−60%); 27.4 vs 76.0 at 2 months; 23.3 vs 58.1 at 3 months.
    - Sign agrees with the perfect-foresight carry 93% vs 83% of the time at 1 month.
-4. **That accuracy is worth little in this trade.**
-   - Nowcast minus naive, paired monthly net P&L: +5.7bp per month at 1m (t=0.54), +7.2 at 2m (t=0.35), +23.7 at 3m (t=1.54).
-   - The difference is positive at every horizon and both cost levels, but never significant.
+5. **Under the original 1x model costs (about 15bp, table above),** every variant loses. At 1 month: nowcast −18.0, naive −19.9, perfect foresight −9.8bp per trade.
 
 **Caveats**
 - Marks are FedInvest end-of-day indications.
