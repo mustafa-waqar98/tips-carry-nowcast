@@ -1,0 +1,7 @@
+# DECISIONS
+
+Ambiguities resolved without asking, with the reason for each choice.
+
+1. **FRED key format.** The .env file holds the bare 32 character key with no `FRED_API_KEY=` prefix. `src/config.py` accepts either form and never prints the key. Reason: work with the file as given rather than editing a secrets file.
+2. **No direct BLS website scraping.** bls.gov rejects automated requests (HTTP 403) and I did not try to get around that. CPI component indexes come from FRED, which mirrors the BLS series exactly (same BLS series IDs, e.g. CUUR0000SETB01). CPI release dates come from ALFRED vintage dates and the FRED release calendar (release 10) instead of the BLS schedule page.
+3. **Relative importance weights are estimated, not downloaded.** Because the BLS relative importance tables could not be fetched, the December weights are recovered from the index data itself. Within a calendar year BLS aggregates are fixed-basket (Laspeyres) relative to the previous December, so the aggregate is an exact weighted average of component price relatives. Weights are fitted by constrained least squares on a completed year and rolled forward to the next December by relative price change, which is exactly how BLS updates relative importance between expenditure-weight updates. Only years whose data were fully published before the nowcast date are used, so there is no look-ahead. Details and fit quality are in RESULTS.md.

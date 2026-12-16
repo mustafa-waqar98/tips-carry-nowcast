@@ -1,0 +1,16 @@
+.env
+substack/
+PROMPT.md
+*.wav
+*.mp3
+*.aiff
+*.flac
+
+# Raw and processed data are re-downloadable and some sources (Zillow,
+# Apartment List, Cleveland Fed) have terms that limit redistribution.
+data/raw/
+data/processed/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
