@@ -18,25 +18,32 @@ A desk needs three things:
 
 ## Headline results (all real-time, out of sample)
 
-Each nowcast is made the day before the CPI release, using only ALFRED vintages and indicator data that existed that day. It is scored against the first print. 131 months, Oct 2015 to Nov 2026.
+Each nowcast is made the day before the CPI release, using only ALFRED vintages and indicator data that existed that day. It is scored against the first print. 131 months, Oct 2015 to Nov 2026: October and November 2025 have no print (the October 2025 CPI was never published), and December 2025 drops out because the random-walk benchmark needs November 2025.
 
 | | This nowcast | Cleveland Fed | Random walk | AR(1) |
 |---|---|---|---|---|
 | Headline RMSE (pp) | **0.145** | 0.157 | 0.305 | 0.272 |
 | Headline rounded-print hit rate | **38%** | 32% | 11% | 19% |
 | Headline RMSE 2023–2026 | **0.097** | 0.123 | 0.276 | 0.229 |
-| Core RMSE (pp) | **0.150** | 0.164 | 0.160 | 0.150 |
-| NSA index level RMSE | 0.149% of the index | n/a | | |
+| Core RMSE (pp) | 0.150 (tie) | 0.164 | 0.160 | 0.150 |
+| NSA index level RMSE | 0.149% of the index (128 months)* | n/a | | |
+
+<sub>*Top-down (SA nowcast × projected seasonal factor). On the same 128 months a bottom-up NSA build scores 0.158%. Four Januaries (2016, 2018, 2025, 2026) have no projected factor and are not scored; that is a known gap.</sub>
 
 Diebold-Mariano (HLN) on headline:
 - beats the random walk and AR(1) at p < 0.001;
 - vs Cleveland Fed p = 0.14, so better but not statistically significant.
 
-Core only ties AR(1) (p = 0.81). Core error is dominated by used cars, which cannot be forecast without the (paid) Manheim index. See [RESULTS.md](RESULTS.md).
+Core only ties AR(1) (p = 0.81). Used cars are the largest single source of core error, and they cannot be forecast without the (paid) Manheim index. The probability bands are fat-tailed: 68% bands covered 75% of headline outcomes and 90% bands 83%. See [RESULTS.md](RESULTS.md).
 
 - **TIPS math is exact.** Our reference CPI and index ratio equal Treasury's published values on **all 9,419 published CUSIP-days** (Feb 2026 to Jan 2027). That includes Treasury's fallback value for the never-published October 2025 CPI (325.604).
-- **Carry.** On today's nowcast, **all 50 TIPS have negative 3-month carry, against positive carry for all 50 on a flat-breakeven assumption.** On the 10-year, seasonality alone is −8bp of the −10bp.
+- **Carry.** On today's nowcast, **all 50 TIPS have negative 3-month carry, against positive carry for all 50 on a flat-breakeven assumption.** On the 10-year, seasonality alone is −8bp of the −10bp. (Carry is in bp of real yield: P&L per 100 face ÷ inflation-adjusted DV01, over the horizon, not annualised.)
 - **Relative value.** After seasonal, carry and floor adjustment, the breakeven curve beyond 2.5 years is smooth to within ±3bp. The front end moves by +8 to +57bp: most apparent front-end value is calendar.
+
+**What did not work, reported in full in RESULTS:**
+- **Rich/cheap RV.** A systematic DV01-neutral version of the adjusted rich/cheap signal loses after costs: 113 trades over 2025–26, +0.35bp gross, −1.19bp net per trade (t = −4.1).
+- **Seasonal carry.** Trading front-end seasonal carry does not monetise, 2015–2026, using every TIPS ever issued. The nowcast projects carry 60% more accurately than a naive rule, but realised P&L is uncorrelated with carry. Even perfect CPI foresight breaks even at only 1.75bp of cost on a 1-month hold.
+- **Core.** Core ties AR(1); it does not beat it.
 
 Current call (15 Dec 2026), for the December CPI out 13 Jan 2027: headline **0.0%** (33%), core **0.2%** (33%), NSA **334.98**. See [DESK_NOTE.md](DESK_NOTE.md).
 
@@ -129,8 +136,9 @@ src/tips_math.py        Treasury TIPS conventions
 src/carry.py            carry decomposition
 src/rv.py               breakevens, adjustments, fair value, rich/cheap
 src/backtest_rv.py      DV01-neutral residual strategy backtest
+src/seasonal_strategy.py  front-end seasonal carry backtest (every TIPS ever issued)
 src/viz.py              dashboard
 src/pipeline.py         glue for run_all.py / update_daily.py
 ```
 
-See [LEARNING.md](LEARNING.md) for a plain-English walk through every module, and [DECISIONS.md](DECISIONS.md) for every judgment call.
+See [LEARNING.md](LEARNING.md) for a plain-English walk through every module, [DECISIONS.md](DECISIONS.md) for every judgment call, and [SELF_REVIEW.md](SELF_REVIEW.md) for the objections a TIPS trader would raise and the open items.

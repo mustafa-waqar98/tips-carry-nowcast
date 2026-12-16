@@ -15,3 +15,6 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .clean_clone/
+
+# Local process notes (plan, progress log, resume bullets), never published
+private/

@@ -7,7 +7,7 @@ Everything below is produced by the code in this repo (`python run_all.py`). The
 **Setup**
 - Nowcast made the day before each CPI release, from ALFRED vintages and indicator data dated on or before that day.
 - Scored against the first print.
-- Scoring window: Oct 2015 to Nov 2026, 131 months. October and November 2025 are excluded: October 2025 CPI was never published.
+- Scoring window: Oct 2015 to Nov 2026, 131 months. October and November 2025 are excluded: October 2025 CPI was never published. December 2025 is also excluded, because every model is scored on the same months and the random-walk benchmark needs the missing November 2025 print.
 - Source: `outputs/nowcast_eval_summary.csv`.
 
 | Series | Model | RMSE (pp) | MAE | Rounded-print hit | Brier | 68% band covers | 90% band covers | DM vs nowcast (p) |
@@ -23,6 +23,8 @@ Everything below is produced by the code in this repo (`python run_all.py`). The
 
 A negative DM statistic means the nowcast had the smaller squared errors.
 
+**Calibration.** The bands are normal with a robust real-time scale, and the tails are fatter than normal. Headline 68% bands cover 75% of outcomes, but 90% bands cover only 83%. Quoted "90% ranges" are closer to 83% ranges historically.
+
 **By regime (RMSE, pp; `outputs/nowcast_eval_by_regime.csv`)**
 
 | | Oct 2015–2019 | 2020–2022 | 2023–2026 |
@@ -33,8 +35,9 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 | Core AR(1) | 0.084 | 0.242 | 0.103 |
 
 **NSA index level (what TIPS accrue on; `outputs/nowcast_eval_nsa.csv`)**
-- Top-down (SA nowcast × projected headline seasonal factor): RMSE **0.149% of the index**, about 0.42 index points.
-- Bottom-up (aggregating component NSA nowcasts): 0.175%.
+- Top-down (SA nowcast × projected headline seasonal factor): RMSE **0.149% of the index**, about 0.42 index points, over 128 months.
+- Bottom-up (aggregating component NSA nowcasts): 0.158% on the same 128 months (0.175% on all 132).
+- **Gap.** Four Januaries (2016, 2018, 2025, 2026) have no projected seasonal factor, so top-down is not scored on them. Bottom-up misses those months by −0.17% to −0.64%. January is the most seasonal month, so this is a known open item (SELF_REVIEW.md).
 - Seasonal factor projection error alone: 0.030% (with drift) vs 0.040% (same month last year).
 
 ## 2. Findings
@@ -65,12 +68,11 @@ A negative DM statistic means the nowcast had the smaller squared errors.
 - **The reference CPI falls 0.48% from 15 Dec to 15 Mar.**
 - **All 50 TIPS have negative 3-month carry on the NSA nowcast; all 50 are positive under a flat-breakeven accrual.**
 - **10y (2.375% Jul-36), 3 months:**
-  - total −10.0bp of real yield;
-  - flat breakeven +1.8bp;
+  - total −10.0bp of real yield (P&L per 100 face ÷ inflation-adjusted DV01, over the horizon, not annualised);
+  - flat breakeven +1.8bp = real carry +8.0 + financing −12.3 + inflation accrual at a flat breakeven +6.0;
   - seasonal −8.1bp;
   - nowcast vs breakeven −3.7bp;
-  - financing −12.3bp;
-  - real carry +8.0bp.
+  - so −10.0 = +1.8 − 8.1 − 3.7.
 - **1-month carry (to 15 Jan) is locked by published CPI and negative for all bonds.** On the 10y it is −2.7bp vs +0.6bp flat.
 
 ## 4. Breakevens and rich/cheap (`outputs/rv_table.csv`)
@@ -172,8 +174,9 @@ None of the positive cells is significant: the largest monthly HAC t-stat is 1.2
 2. **Costs are not the main obstacle at 1 month; at 2–3 months they decide the result.**
    - Perfect foresight of the next CPI print earns only +0.6bp per trade gross over a 1-month hold, and breaks even at 1.75bp.
    - Over 2–3 months it earns +6 to +8bp gross, and breaks even at 7–11bp. So at realistic dealer costs (a few bp) a perfect forecaster would make a small, insignificant profit.
-3. **The market already prices the seasonal accrual.**
-   - Regressing mark-to-market P&L on the carry actually accrued gives a slope of **−1.0 in all 9 hold × bond cells** (−0.95 to −1.13). The correlation between realised P&L and carry is about zero (−0.12 to +0.03).
+3. **Realised carry does not show up in P&L. The likely reason is that the market already prices the seasonal accrual.**
+   - The correlation between total realised P&L and the carry actually accrued is about zero (−0.12 to +0.03 across the 9 hold × bond cells). Equivalently, mark-to-market P&L (total minus carry) regressed on carry has a slope of about **−1.0** (−0.95 to −1.13). That is the same fact restated, not separate evidence: slope = cov(P&L, carry)/var(carry) − 1.
+   - Power is limited: MTM std is 78bp against a carry std of 45bp at 1 month. A direct test would regress raw minus seasonally adjusted front breakevens on the projected seasonal path.
    - Front-end real yields embed the known seasonal path, and the breakeven gives the carry back as the bond rolls through it. Constant-yield carry is the wrong yardstick here.
    - The right signal is the nowcast vs the market-implied CPI fixing, from fixing swaps or adjacent TIPS. `data/manual/cpi_fixings.csv` is ready for it.
 4. **The nowcast projects accrual much better than the naive rule; it just does not monetise in this trade** (`outputs/seasonal_carry_accuracy.csv`).
@@ -215,4 +218,4 @@ None of the positive cells is significant: the largest monthly HAC t-stat is 1.2
 - **Breakevens use the Treasury par curve,** not matched nominal CUSIPs or asset swaps. There are no inflation swaps unless entered in `data/manual/`.
 - **Seasonal factors in the TIPS adjustment** are the latest vintage's 3-year average pattern.
 - **The floor model is a simple lognormal put** with historical inflation vol, not implied vol from floors/caps.
-- **Core-model selection used the full sample in one place:** the robust error scale for the probability bands. This is disclosed in DECISIONS.md.
+- **One in-sample choice:** the *rule* for the probability-band scale (1.4826 × median absolute error rather than RMS) was picked after seeing the full sample. The scale itself is computed from past errors only. This is disclosed in DECISIONS.md (#7).
