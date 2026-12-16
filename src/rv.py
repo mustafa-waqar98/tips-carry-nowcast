@@ -215,3 +215,68 @@ def spot_rv_history(universe, px_hist, par_curve, cpi_nsa, pattern, infl_vol):
         df, _ = fit_fair_value(df, col="be_spot_adj")
         out.append(df)
     return pd.concat(out, ignore_index=True)
+
+
+# ---------------------------------------------------------------------------
+# The relative-value pair quoted in DESK_NOTE.md
+# ---------------------------------------------------------------------------
+# Both bonds mature on 15 January, so they fix on the same CPI months and the
+# seasonal distortion cancels. Long the cheap bond, short the rich one.
+DESK_PAIR = {"long": "91282CGK1", "short": "91282CBF7"}  # 1.125% Jan-33 / 0.125% Jan-31
+
+
+def pair_signal(hist, rvt, carry, px_today, settle, pair=DESK_PAIR, dv01_usd=10_000.0):
+    """Everything the desk note says about the pair, computed rather than typed.
+
+    Spread = short residual minus long residual on the daily spot series
+    (rv_history). Its mean and standard deviation use every earlier day in the
+    history but not today, so today's reading does not shrink its own z-score.
+    Sizing: each leg is $dv01_usd per bp of real yield. Carry, seasonal carry
+    and CPI exposure come from the carry table (P&L per 100 face, including the
+    index ratio). Costs are the full FedInvest buy/sell spread on each leg
+    (half on entry, half on exit).
+    """
+    lc, sc = pair["long"], pair["short"]
+    h = hist.pivot_table(index="date", columns="cusip", values="rich_cheap_bp").sort_index()
+    spread = (h[sc] - h[lc]).dropna()
+    today, past = spread.iloc[-1], spread.iloc[:-1]
+    mu, sd = past.mean(), past.std()
+    ds, lag = spread.diff().iloc[1:], spread.shift(1).iloc[1:]
+    b = np.polyfit(lag.values, ds.values, 1)[0]
+    half_life = -np.log(2) / np.log(1 + b) if -1 < b < 0 else np.nan
+
+    r = rvt.set_index("cusip")
+    face = {c: dv01_usd / r.loc[c, "dv01"] * 100 for c in (lc, sc)}  # dv01 is per 100 face
+    sign = {lc: 1.0, sc: -1.0}
+
+    def leg_sum(col, horizon):
+        c = carry[carry["horizon_m"] == horizon].set_index("cusip")
+        return sum(sign[k] * face[k] / 100 * c.loc[k, col] for k in (lc, sc))
+
+    mv = {}
+    for k in (lc, sc):
+        dirty = r.loc[k, "clean"] + tm.real_accrued(settle, r.loc[k, "coupon"], pd.Timestamp(r.loc[k, "maturity"]))
+        mv[k] = face[k] / 100 * dirty * r.loc[k, "index_ratio"]
+    net_mv = mv[lc] - mv[sc]
+    p = px_today.set_index("cusip")
+    cost = sum(face[k] / 100 * (p.loc[k, "buy"] - p.loc[k, "sell"]) * r.loc[k, "index_ratio"] for k in (lc, sc))
+    stop = today + 2 * sd
+    out = {
+        "long": lc, "short": sc, "date": str(spread.index[-1].date()), "days": int(len(spread)),
+        "resid_long_bp": float(h[lc].iloc[-1]), "resid_short_bp": float(h[sc].iloc[-1]),
+        "resid_long_fwd_bp": float(r.loc[lc, "rich_cheap_bp"]), "resid_short_fwd_bp": float(r.loc[sc, "rich_cheap_bp"]),
+        "spread_bp": float(today), "mean_ex_today_bp": float(mu), "std_ex_today_bp": float(sd),
+        "z_ex_today": float((today - mu) / sd), "is_max": bool(today >= spread.max()),
+        "half_life_days": float(half_life),
+        "face_long_mm": face[lc] / 1e6, "face_short_mm": face[sc] / 1e6, "hedge_ratio": face[sc] / face[lc],
+        "target_bp": float(mu), "pnl_at_target_usd": float((today - mu) * dv01_usd),
+        "stop_bp": float(stop), "pnl_at_stop_usd": float(-(stop - today) * dv01_usd),
+        "carry_3m_usd": leg_sum("total", 3), "seasonal_3m_usd": leg_sum("seasonal", 3),
+        "carry_1m_usd": leg_sum("total", 1), "seasonal_1m_usd": leg_sum("seasonal", 1),
+        "net_index_linked_mv_mm": net_mv / 1e6,
+        "pnl_per_0p1pct_nsa_usd": net_mv * 0.001,
+        "round_trip_cost_usd": float(cost), "round_trip_cost_bp": float(cost / dv01_usd),
+    }
+    out["ex_seasonal_3m_usd"] = out["carry_3m_usd"] - out["seasonal_3m_usd"]
+    out["ex_seasonal_1m_usd"] = out["carry_1m_usd"] - out["seasonal_1m_usd"]
+    return out

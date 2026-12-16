@@ -29,10 +29,10 @@
 ### Relative value: buy 1.125% Jan-33 / sell 0.125% Jan-31 TIPS, real-DV01 neutral
 - **Why.** Both bonds are Jan-15 maturities, so they fix on the same CPI months; the seasonal distortion cancels and what is left is pricing.
 - **Rich/cheap.** On the daily signal series (spot breakevens, seasonally adjusted and floor-stripped; `outputs/rv_history.csv`), Jan-31 is **+2.8bp rich** and Jan-33 **−1.4bp cheap**. On the 3-month-forward basis in `outputs/rv_table.csv` the same pair is +3.0 / −0.9, a 3.9bp spread.
-- **Entry spread 4.2bp** (Jan-31 residual minus Jan-33 residual, spot basis) vs a 67-day mean of 1.4bp and std of 0.85bp (≈ +3.3σ; +3.6σ if today is left out of the mean and std).
+- **Entry spread 4.2bp** (Jan-31 residual minus Jan-33 residual, spot basis) vs a mean of 1.4bp and a standard deviation of 0.80bp over the previous 62 days, excluding today: +3.5σ. All pair figures are in `outputs/rv_pair_signal.json`.
 - **Size per $10k/bp.** Buy $16.7mm face Jan-33, sell $21.3mm face Jan-31 (hedge ratio 1.28).
-- **Target and stop.** Target 1.4bp, i.e. +$28k. Stop at 6.0bp, i.e. −$18k.
-- **Carry.** +$65k over 3 months, *but $52k of that is seasonal*: you are net short $7.7mm of inflation-linked market value, which benefits from the falling reference CPI. Ex-seasonal carry is +$13k over 3 months and −$2k over 1 month. Treat the seasonal part as compensation for the CPI exposure, not as value.
+- **Target and stop.** Target the 1.4bp mean, i.e. +$28k. Stop two standard deviations wider, at 5.8bp, i.e. −$16k.
+- **Carry.** +$65k over 3 months, *but $52k of that is seasonal*: you are net short $7.6mm of inflation-linked market value, which benefits from the falling reference CPI. Ex-seasonal carry is +$12k over 3 months and −$2k over 1 month. Treat the seasonal part as compensation for the CPI exposure, not as value.
 - **Costs.** FedInvest buy/sell indications imply about 1.9bp ($19k) round trip, so the edge is about $9k plus ex-seasonal carry. This is a small trade.
 - **Health warning.** A systematic version of this signal lost money over 2025–26: 113 trades, +0.35bp gross, −1.19bp per trade after FedInvest costs (RESULTS section 5). Trade it only on dealer-confirmed levels, as a carry-positive tactical position, not as a model edge.
 
@@ -40,8 +40,8 @@
 1. **Gasoline rebounds** in the second half of December. Every +10c on December's average pump price adds about +0.1 to the headline nowcast.
 2. **Core prints 0.4+** (17% probability): a used-car or auto-insurance surprise. Used vehicles are the largest source of our core error, and there is no free Manheim data.
 3. **Seasonal factors are revised with the January CPI release** (February). The SA history and our projected factors move; the NSA index TIPS settle on does not.
-4. **The Jan-31/Jan-33 residual is mark noise.** The spread has a 1.3-day half-life in daily FedInvest marks, and 4.2bp is its 67-day high. Verify on dealer runs before trading.
-5. **Net CPI exposure.** The pair is net short $7.7mm of index-linked value, so a +0.1% NSA surprise costs about $8k. If you want only the pure RV, hedge with a December or January CPI fixing swap.
+4. **The Jan-31/Jan-33 residual is mark noise.** The spread has a 1.6-day half-life in daily FedInvest marks, and 4.2bp is its 63-day high. Verify on dealer runs before trading.
+5. **Net CPI exposure.** The pair is net short $7.6mm of index-linked value, so a +0.1% NSA surprise costs about $8k. If you want only the pure RV, hedge with a December or January CPI fixing swap.
 
 <sub>Track record, Oct 2015–Nov 2026, real time (ALFRED vintages, nowcast made the day before release):
 - **Headline RMSE 0.141pp** vs Cleveland Fed 0.157pp (DM p=0.045, marginal: 0.08 without the single best month); since 2023, 0.094pp vs 0.123pp.

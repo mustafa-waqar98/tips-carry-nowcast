@@ -92,6 +92,8 @@ def tips_tables(live):
     rvt.to_csv(OUTPUTS / "rv_table.csv", index=False)
     hist = rv.spot_rv_history(u, px, par, paths["nsa"][:live["last_released"]], pattern, vol)
     hist.to_csv(OUTPUTS / "rv_history.csv", index=False)
+    sig = rv.pair_signal(hist, rvt, ct, px[px["date"] == day], s0)
+    (OUTPUTS / "rv_pair_signal.json").write_text(json.dumps(sig, indent=2, default=float))
     meta = {"price_date": str(day.date()), "settle": str(s0.date()), "sofr": sofr, "infl_vol": vol,
             "seasonal_pattern": {int(k): v for k, v in pattern.items()}}
     (OUTPUTS / "tips_meta.json").write_text(json.dumps(meta, indent=2, default=float))

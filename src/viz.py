@@ -162,19 +162,42 @@ def chart_errors(bt):
                    "Headline CPI SA m/m, %: each month's nowcast made the day before release.", yaxis_title="% m/m")
 
 
+def _fmt_p(p):
+    if p < 0.001:
+        return "p&lt;0.001"
+    return f"p={p:.3f}" if p < 0.1 else f"p={p:.2f}"
+
+
 def eval_table(summ):
     names = {"nowcast": "This nowcast", "cleveland": "Cleveland Fed", "random_walk": "Random walk", "ar1": "AR(1)"}
     rows = []
     for _, r in summ.iterrows():
-        dm = "" if pd.isna(r["dm_vs_nowcast"]) else f"{r['dm_vs_nowcast']:+.2f} (p={r['dm_p']:.2f})"
+        dm = "" if pd.isna(r["dm_vs_nowcast"]) else f"{r['dm_vs_nowcast']:+.2f} ({_fmt_p(r['dm_p'])})"
         rows.append(f"<tr><td>{r['series'].title()}</td><td>{names[r['model']]}</td><td>{r['rmse']:.3f}</td><td>{r['mae']:.3f}</td>"
                     f"<td>{r['rounded_hit'] * 100:.0f}%</td><td>{r['brier']:.3f}</td><td>{r['cov68'] * 100:.0f}% / {r['cov90'] * 100:.0f}%</td><td>{dm}</td></tr>")
     return ("<table class='t'><thead><tr><th>Series</th><th>Model</th><th>RMSE</th><th>MAE</th><th>Print hit</th>"
             "<th>Brier</th><th>68% / 90% band coverage</th><th>DM vs this nowcast</th></tr></thead><tbody>"
             + "".join(rows) + "</tbody></table>"
-            "<p class='note'>131 months, Oct 2015 to Nov 2026. DM = Diebold-Mariano with Harvey-Leybourne-Newbold correction, squared-error loss; "
-            "a negative value means this nowcast had the smaller errors. Brier is a multi-category score over 0.1 print buckets (lower is better). "
-            "October and November 2025 are excluded: October 2025 CPI was never published.</p>")
+            f"<p class='note'>{int(summ['n'].iloc[0])} months, Oct 2015 to Nov 2026. October and November 2025 have no print (October 2025 CPI "
+            "was never published), and December 2025 drops out because the random-walk benchmark needs the November 2025 print; every model "
+            "is scored on the same months. DM = Diebold-Mariano with Harvey-Leybourne-Newbold correction, squared-error loss; "
+            "a negative value means this nowcast had the smaller errors. Brier is a multi-category score over 0.1 print buckets (lower is better).</p>"
+            + _band_note(summ))
+
+
+def _band_note(summ):
+    h = summ[(summ["series"] == "headline") & (summ["model"] == "nowcast")].iloc[0]
+    cmp_path = OUTPUTS / "nowcast_band_comparison.csv"
+    old = ""
+    if cmp_path.exists():
+        c = pd.read_csv(cmp_path)
+        n = c[(c["series"] == "headline") & (c["model"] == "nowcast") & (c["band_method"] == "normal_robust")]
+        if len(n):
+            old = (f" A normal distribution with a robust scale, used earlier, gave {n['cov68'].iloc[0] * 100:.0f}% / "
+                   f"{n['cov90'].iloc[0] * 100:.0f}%: too thin in the tails.")
+    return ("<p class='note'><b>Band calibration.</b> Bands and bucket probabilities come from a Student-t fitted only on the "
+            f"previous 60 real-time errors. Out of sample, the headline nowcast's 68% and 90% bands covered {h['cov68'] * 100:.0f}% and "
+            f"{h['cov90'] * 100:.0f}% of outcomes.{old} The t fixes the tails at the price of slightly over-wide inner bands.</p>")
 
 
 # ---------------------------------------------------------------------------
@@ -229,7 +252,7 @@ def chart_carry(carry):
     # Bonds under 1.5 years are left out of the chart (they are in the table):
     # their tiny DV01 turns small price moves into huge bp figures.
     c = carry[(carry.horizon_m == 3) & (carry.maturity > carry.s1 + pd.Timedelta(days=550))].sort_values("maturity")
-    lab = [f"{r.coupon * 100:.3g}% {r.maturity:%b-%y}" for r in c.itertuples()]
+    lab = [f"{r.coupon * 100:g}% {r.maturity:%b-%y}" for r in c.itertuples()]
     fig = go.Figure()
     fig.add_trace(go.Bar(x=lab, y=c["total_flat_be_bp"], name="Carry if CPI accrued at a flat breakeven",
                          marker=dict(color=LIGHTGREY, cornerradius=4), hovertemplate="%{y:.1f}bp"))
@@ -238,9 +261,10 @@ def chart_carry(carry):
     fig.add_trace(go.Scatter(x=lab, y=c["seasonal_bp"], mode="markers", name="of which pure seasonality",
                              marker=dict(color=ORANGE, size=9, symbol="diamond", line=dict(color="white", width=2)),
                              hovertemplate="%{y:.1f}bp"))
-    ten = c.iloc[(c["maturity"] - (c["s1"] + pd.DateOffset(years=9))).abs().argsort()[:1]].iloc[0]
+    # The 10-year on-the-run: the longest bond maturing within ten years (as quoted in DESK_NOTE)
+    ten = c[c["maturity"] <= c["s1"] + pd.DateOffset(years=10)].iloc[-1]
     title = (f"Every TIPS has negative 3-month carry on the nowcast, and seasonality is most of it: "
-             f"{ten.coupon * 100:.3g}% {ten.maturity:%b-%y} carries {ten.total_bp:+.1f}bp vs {ten.total_flat_be_bp:+.1f}bp on a flat breakeven")
+             f"{ten.coupon * 100:g}% {ten.maturity:%b-%y} carries {ten.total_bp:+.1f}bp vs {ten.total_flat_be_bp:+.1f}bp on a flat breakeven")
     fig = _layout(fig, title, "3-month carry in bp of real yield (P&L / DV01), financed at SOFR, real yield unchanged. "
                   "Bonds over 1.5 years shown; shorter ones are in the table.",
                   height=460, barmode="group", bargap=0.25, bargroupgap=0.1)
@@ -310,19 +334,49 @@ def chart_rv(rvt):
 
 def chart_residuals(rvt):
     d = rvt[(rvt["years"] > 1.5)].dropna(subset=["rich_cheap_bp"]).sort_values("years")
-    lab = [f"{r.coupon * 100:.3g}% {pd.Timestamp(r.maturity):%b-%y}" + (" (OTR)" if r.on_the_run else "") for r in d.itertuples()]
+    lab = [f"{r.coupon * 100:g}% {pd.Timestamp(r.maturity):%b-%y}" + (" (OTR)" if r.on_the_run else "") for r in d.itertuples()]
     colors = [RED if v > 0 else BLUE for v in d["rich_cheap_bp"]]
     fig = go.Figure(go.Bar(x=lab, y=d["rich_cheap_bp"], marker=dict(color=colors, cornerradius=4),
                            hovertemplate="%{x}: %{y:+.1f}bp<extra></extra>"))
     rich = d.loc[d["rich_cheap_bp"].idxmax()]
     cheap = d.loc[d["rich_cheap_bp"].idxmin()]
-    title = (f"Residuals are small (most within ±3bp): richest {rich.coupon * 100:.3g}% {pd.Timestamp(rich.maturity):%b-%y} "
-             f"{rich.rich_cheap_bp:+.1f}bp, cheapest {cheap.coupon * 100:.3g}% {pd.Timestamp(cheap.maturity):%b-%y} {cheap.rich_cheap_bp:+.1f}bp")
+    title = (f"Residuals are small (most within ±3bp): richest {rich.coupon * 100:g}% {pd.Timestamp(rich.maturity):%b-%y} "
+             f"{rich.rich_cheap_bp:+.1f}bp, cheapest {cheap.coupon * 100:g}% {pd.Timestamp(cheap.maturity):%b-%y} {cheap.rich_cheap_bp:+.1f}bp")
     fig = _layout(fig, title, "Adjusted breakeven minus fair value, bp. Red = rich (real yield below the curve), blue = cheap.",
                   height=400, hovermode="closest", showlegend=False)
     fig.update_xaxes(tickangle=-60, tickfont=dict(size=10))
     fig.update_yaxes(title="Rich (+) / cheap (-), bp")
     return fig
+
+
+def _bond(rvt, cusip):
+    r = rvt.set_index("cusip").loc[cusip]
+    return f"{r['coupon'] * 100:g}% {pd.Timestamp(r['maturity']):%b-%y}"
+
+
+def _usd_k(x):
+    return f"{'-' if x < 0 else '+'}${abs(x) / 1e3:.0f}k"
+
+
+def pair_card(sig, rvt):
+    lo, sh = _bond(rvt, sig["long"]), _bond(rvt, sig["short"])
+    return (f"<p class='lede' style='margin:4px 0'><b>Desk-note pair: buy {lo} / sell {sh}, real-DV01 neutral.</b> "
+            f"Residual spread {sig['spread_bp']:.1f}bp ({sh} {sig['resid_short_bp']:+.1f}, {lo} {sig['resid_long_bp']:+.1f}) against a "
+            f"{sig['days'] - 1}-day mean of {sig['mean_ex_today_bp']:.1f}bp and standard deviation of {sig['std_ex_today_bp']:.2f}bp, "
+            f"both excluding today: z = {sig['z_ex_today']:+.1f}. Half-life {sig['half_life_days']:.1f} days. "
+            f"Per $10k/bp: buy ${sig['face_long_mm']:.1f}mm, sell ${sig['face_short_mm']:.1f}mm face. "
+            f"3-month carry {_usd_k(sig['carry_3m_usd'])}, of which {_usd_k(sig['seasonal_3m_usd'])} seasonal; "
+            f"FedInvest round-trip cost {sig['round_trip_cost_bp']:.1f}bp.</p>"
+            "<p class='note'>Spot, seasonally adjusted, floor-stripped residuals from the daily history (outputs/rv_pair_signal.json).</p>")
+
+
+def rv_backtest_card(b):
+    c1, c2 = b["cost_1x"], b["cost_2x"]
+    return (f"<p class='lede' style='margin:4px 0'><b>No: the residual signal loses after costs.</b> Buying the cheapest and selling the "
+            f"richest bond in each maturity bucket when the 40-day z-score gap exceeds 3, holding 10 days: {c1['n_trades']} trades, "
+            f"{c1['mean_gross_bp']:+.2f}bp gross and {c1['mean_net_bp']:+.2f}bp net per trade (t = {c1['t_stat_net']:.1f}) at half the "
+            f"FedInvest buy/sell spread per leg per side; {c2['mean_net_bp']:+.2f}bp at twice that. "
+            f"{b['days']} FedInvest days, {b['first_day']} to {b['last_day']}; universe is today's outstanding TIPS (survivorship bias).</p>")
 
 
 # ---------------------------------------------------------------------------
@@ -419,8 +473,9 @@ def chart_carry_offset(pairs):
                              marker=dict(color=BLUE, size=8, opacity=0.6, line=dict(color="white", width=1)),
                              customdata=np.c_[x["target"].astype(str).str[:7], x["tips_cusip"]],
                              hovertemplate="%{customdata[0]} %{customdata[1]}<br>carry %{x:.1f}bp, breakeven move %{y:.1f}bp<extra></extra>"))
-    title = (f"The market already prices the seasonal accrual: breakeven moves give back the carry one for one "
-             f"(slope {slope:.2f}), so carry does not predict P&L")
+    corr = x["pnl"].corr(x["carry_oracle"])
+    title = (f"Carry did not predict P&L: correlation {corr:+.2f}. Breakeven moves give the carry back "
+             f"(slope {slope:.2f}), which is the same fact, not extra evidence")
     return _layout(fig, title, "x: carry actually accrued at constant yields (actual CPI), bp. y: mark-to-market P&L from yield changes, bp. "
                    "Front 3 TIPS vs matched nominal, every month since Oct 2015.",
                    hovermode="closest", xaxis_title="Realised carry, bp", yaxis_title="Mark-to-market, bp",
@@ -454,7 +509,8 @@ def build_dashboard(path=None):
                  f"<p class='lede'>Prices as of {meta['price_date']} (settlement {meta['settle']}), nowcast as of {live['as_of']}. "
                  f"{T:%B %Y} CPI nowcast: headline <b>{live['head_sa_mm']:+.2f}%</b> SA, core <b>{live['core_sa_mm']:+.2f}%</b> SA, "
                  f"NSA index <b>{live['nsa_level']:.3f}</b> ({live['nsa_mm']:+.2f}% m/m), the number TIPS accrue on.</p>")
-    parts.append("<h2>1. How CPI feeds TIPS</h2>")
+    parts.append("<p class='note'>Numbered sections follow RESULTS.md.</p>")
+    parts.append("<h2>How CPI feeds TIPS</h2>")
     parts.append("<div class='explain'>"
                  "<div><b>Indexation lag</b>A TIPS's principal is multiplied by an index ratio = reference CPI today / reference CPI at issue. "
                  "The reference CPI for any day is the CPI from three months earlier, interpolated by day of month.</div>"
@@ -463,12 +519,12 @@ def build_dashboard(path=None):
                  "<div><b>Why that fakes carry</b>Carry over the next few months depends on CPI prints that are already out or about to be. "
                  "A bond can look cheap or carry well purely because of the calendar. This dashboard separates that out.</div></div>")
     parts.append(f"<div class='card'>{_html(chart_ref_cpi(live, meta))}</div>")
-    parts.append("<h2>2. Real-time track record</h2>")
+    parts.append("<h2>1. Real-time track record</h2>")
     parts.append(stat_tiles(summ, bt))
     parts.append(f"<div class='card'>{_html(chart_track_record(bt))}</div>")
     parts.append(f"<div class='card'>{_html(chart_errors(bt))}</div>")
     parts.append(f"<div class='card'>{eval_table(summ)}</div>")
-    parts.append(f"<h2>3. The upcoming print: {T:%B %Y} CPI</h2>")
+    parts.append(f"<h2>The upcoming print: {T:%B %Y} CPI</h2>")
     q = live["nsa_level_quantiles"]
     parts.append(f"<div class='grid2'><div class='card'>{_html(chart_probs(probs, live, 'head'))}</div>"
                  f"<div class='card'>{_html(chart_probs(probs, live, 'core'))}</div></div>")
@@ -477,12 +533,17 @@ def build_dashboard(path=None):
                  f"(previous month {live['nsa_prev']:.3f}). Projected seasonal factor {live['sf_target']:.4f}. "
                  f"{pd.Timestamp(live['next_month'] + '-01'):%B} forecast: NSA {live['nsa_level2']:.3f} ({live['nsa2_mm']:+.2f}% m/m), headline SA {live['head2_sa_mm']:+.2f}%.</p></div>")
     parts.append(f"<div class='card'>{_html(chart_components(comps))}</div>")
-    parts.append("<h2>4. Carry for every TIPS</h2>")
+    parts.append("<h2>3. Carry for every TIPS</h2>")
     parts.append(f"<div class='card'>{_html(chart_carry(carry))}</div>")
     parts.append(f"<div class='card'>{carry_table_html(carry)}</div>")
-    parts.append("<h2>5. Rich / cheap after removing carry and seasonal illusions</h2>")
+    parts.append("<h2>4. Rich / cheap after removing carry and seasonal illusions</h2>")
     parts.append(f"<div class='card'>{_html(chart_rv(rvt))}</div>")
     parts.append(f"<div class='card'>{_html(chart_residuals(rvt))}</div>")
+    if (OUTPUTS / "rv_pair_signal.json").exists():
+        parts.append(f"<div class='card'>{pair_card(json.loads((OUTPUTS / 'rv_pair_signal.json').read_text()), rvt)}</div>")
+    if (OUTPUTS / "rv_backtest_summary.json").exists():
+        parts.append("<h2>5. Does rich/cheap make money? Backtest 2025 to 2026</h2>")
+        parts.append(f"<div class='card'>{rv_backtest_card(json.loads((OUTPUTS / 'rv_backtest_summary.json').read_text()))}</div>")
     ss_path = OUTPUTS / "seasonal_carry_summary.csv"
     if ss_path.exists():
         ss = pd.read_csv(ss_path)
