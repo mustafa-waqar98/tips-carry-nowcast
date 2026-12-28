@@ -495,7 +495,7 @@ If A is right, raw front-end breakevens should sit below their seasonally adjust
 
 **What they are.** A CPI fixing swap pays the difference between an agreed number and the actual NSA CPI index for one specific month. The agreed number is the market's price for that month's CPI print.
 
-**Why they fix the problem.** The nowcast's job is to forecast next month's NSA CPI better than the market. The seasonal carry trade tested that only indirectly. It compared the nowcast with a constant-yield yardstick the market had already priced, and through bonds whose prices also move with real rates, liquidity and repo. A fixing swap isolates exactly the thing the nowcast forecasts:
+**Why they fix the problem.** The nowcast's job is to forecast next month's NSA CPI better than the market. The seasonal carry trade tested that only indirectly. It compared the nowcast with a constant-yield yardstick that did not predict P&L, and through bonds whose prices also move with real rates, liquidity and repo. A fixing swap isolates exactly the thing the nowcast forecasts:
 
     edge = nowcast of NSA CPI for month T - fixing swap price for month T
 
@@ -531,7 +531,7 @@ Because the real-time rule effectively has. Each month it picks bottom-up, AR(1)
 Matching DV01 makes the pair flat to a parallel move in real yields. It does not match the inflation-linked market value of the two legs, because they have different index ratios and prices. The pair is net short $7.6mm of index-linked value, so a +0.1% surprise in the NSA index costs about $8k. If you only want the relative value, hedge that with a CPI fixing swap for the relevant months.
 
 **8. Why did the seasonal carry strategy lose money even with perfect foresight?**
-Because carry did not predict P&L. With perfect knowledge of the next CPI print, the 1-month trade earned -0.3bp per pair before costs. The market already prices the known seasonal path into short TIPS yields, so the constant-yield carry gets handed back as the bond rolls. The 95% interval on the slope of P&L on carry excludes 1, so this is not just noise.
+Because carry did not predict P&L. With perfect knowledge of the next CPI print, the 1-month trade earned -0.3bp per pair before costs. The slope of P&L on carry is about zero, and its 95% interval excludes 1, so noise alone does not explain it: if the market ignored the seasonal path, the slope would be 1. The likely reason is that short TIPS yields already price most or all of that path, but I have not tested that directly, and partial pricing is still possible.
 
 **9. How do you know the backtest has no look-ahead?**
 Three ways. A perturbation test multiplies every number published after the nowcast date by 10 and checks the nowcast does not move, with a positive control showing it does move when known data change. Model selection and error bands are tested to use only earlier months. And a deliberate look-ahead experiment, feeding today's revised data, made the score worse against first prints, which is what you expect because first prints use the seasonal factors that were live at the time. CI runs the perturbation test on every push.

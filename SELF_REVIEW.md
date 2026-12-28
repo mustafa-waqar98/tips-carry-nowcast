@@ -40,7 +40,7 @@ I read the project as if a senior TIPS trader were seeing it for the first time.
 
 ## Relative value
 
-- **"FedInvest marks are not a market."** Correct, and this is the biggest weakness. The rich/cheap residuals (mostly within ±3bp) are the same order as the mark noise. The pair idea in the desk note has a residual half-life of 1.3 days, which looks like noise mean reversion.
+- **"FedInvest marks are not a market."** Correct, and this is the biggest weakness. The rich/cheap residuals (mostly within ±3bp) are the same order as the mark noise. The pair idea in the desk note has a residual half-life of 1.6 days, which looks like noise mean reversion.
 - **"Did the residual strategy make money?"** No: see RESULTS section 5. Gross P&L per trade is about zero and it loses after even conservative costs. **The honest conclusion is that after removing seasonality and carry there is little systematic relative value left on these marks.** That is itself a useful finding: most of what a naive screen shows is calendar.
 - **"Survivorship."** The backtest universe is today's outstanding TIPS. Bonds that matured in 2025–2026 are missing, which mostly affects the front end (excluded from the strategy anyway).
 - **"Floor."** Lognormal put with historical inflation vol (1.86%). With every index ratio ≥ 1.008 the value is negligible today (max 0.09bp). The model would matter after a deflation scare, and then implied vol from the floor/cap market should replace historical vol.
